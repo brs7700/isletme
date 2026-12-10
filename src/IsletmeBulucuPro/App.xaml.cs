@@ -27,7 +27,7 @@ public partial class App : System.Windows.Application
             services.AddSingleton(provider => new WebsiteAnalyzer(WebsiteAnalyzer.CreateProtectedClient(provider.GetRequiredService<PublicUrlGuard>()), provider.GetRequiredService<PublicUrlGuard>()));
             services.AddTransient<CrmViewModel>();
             services.AddSingleton<IBusinessSearchService, DemoBusinessSearchService>();
-            services.AddHttpClient<OverpassSearchService>(client => { client.Timeout = TimeSpan.FromSeconds(35); client.DefaultRequestHeaders.UserAgent.ParseAdd("IsletmeBulucuPro/0.1 (contact: GitHub brs7700/isletme)"); });
+            services.AddHttpClient<OverpassSearchService>(client => { client.Timeout = Timeout.InfiniteTimeSpan; client.DefaultRequestHeaders.UserAgent.ParseAdd("IsletmeBulucuPro/0.3 (contact: GitHub brs7700/isletme)"); });
             services.AddTransient<IBusinessSearchService>(provider => provider.GetRequiredService<OverpassSearchService>());
             services.AddTransient<MainViewModel>();
             services.AddTransient<MainWindow>();

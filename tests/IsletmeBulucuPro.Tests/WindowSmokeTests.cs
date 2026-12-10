@@ -16,6 +16,15 @@ public class WindowSmokeTests
             {
                 var window = new MainWindow();
                 Assert.Equal("İşletme Bulucu Pro", window.Title);
+                var combo = new System.Windows.Controls.ComboBox
+                {
+                    Style = (System.Windows.Style)window.FindResource(typeof(System.Windows.Controls.ComboBox))
+                };
+                combo.ApplyTemplate();
+                var popup = (System.Windows.Controls.Primitives.Popup)combo.Template.FindName("PART_Popup", combo);
+                var border = (System.Windows.Controls.Border)popup.Child;
+                var brush = (System.Windows.Media.SolidColorBrush)border.Background;
+                Assert.NotEqual(System.Windows.Media.Colors.White, brush.Color);
                 window.Close();
             }
             catch (Exception error) { failure = error; }

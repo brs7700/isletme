@@ -2,14 +2,25 @@ using System.Globalization;
 using System.Net.Http;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using IsletmeBulucuPro.Models;
 
 namespace IsletmeBulucuPro.Services;
 
-public sealed class OverpassSearchService(HttpClient client) : IBusinessSearchService
+public sealed class OverpassSearchService(HttpClient client, IReadOnlyList<Uri>? endpoints = null,
+    TimeSpan? requestTimeout = null, TimeSpan? retryDelay = null, TimeSpan? rateInterval = null) : IBusinessSearchService
 {
     private static readonly SemaphoreSlim Gate = new(1, 1);
     private static DateTimeOffset _lastRequest = DateTimeOffset.MinValue;
+    private readonly IReadOnlyList<Uri> _endpoints = endpoints ??
+    [
+        new Uri("https://overpass-api.de/api/"),
+        new Uri("https://overpass.kumi.systems/api/"),
+        new Uri("https://overpass.private.coffee/api/")
+    ];
+    private readonly TimeSpan _requestTimeout = requestTimeout ?? TimeSpan.FromSeconds(45);
+    private readonly TimeSpan _retryDelay = retryDelay ?? TimeSpan.FromSeconds(1);
+    private readonly TimeSpan _rateInterval = rateInterval ?? TimeSpan.FromSeconds(3);
     public string ProviderId => "openstreetmap";
     public string DisplayName => "OpenStreetMap";
     public string Attribution => "© OpenStreetMap katkıda bulunanlar · ODbL";
@@ -17,14 +28,18 @@ public sealed class OverpassSearchService(HttpClient client) : IBusinessSearchSe
 
     public async Task<bool> TestConnectionAsync(CancellationToken cancellationToken)
     {
-        try
+        foreach (var endpoint in _endpoints)
         {
-            using var request = new HttpRequestMessage(HttpMethod.Get, "https://overpass-api.de/api/status");
-            using var response = await client.SendAsync(request, cancellationToken);
-            return response.IsSuccessStatusCode;
+            try
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(endpoint, "status"));
+                using var response = await client.SendAsync(request, cancellationToken);
+                if (response.IsSuccessStatusCode) return true;
+            }
+            catch (HttpRequestException) { }
+            catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested) { }
         }
-        catch (HttpRequestException) { return false; }
-        catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested) { return false; }
+        return false;
     }
 
     public async Task<BusinessSearchPage> SearchAsync(BusinessSearchQuery query, CancellationToken cancellationToken)
@@ -37,20 +52,14 @@ public sealed class OverpassSearchService(HttpClient client) : IBusinessSearchSe
             ? $"area[\"name\"=\"{city}\"][\"admin_level\"=\"4\"]->.searchArea;"
             : $"area[\"name\"=\"{district}\"][\"admin_level\"=\"6\"]->.searchArea;";
         var tag = SectorTag(query.Sector);
-        var filter = tag is null ? "[\"name\"]" : $"[\"{tag.Value.Key}\"=\"{tag.Value.Value}\"]";
+        var filter = tag is not null ? $"[\"{tag.Value.Key}\"=\"{tag.Value.Value}\"]" :
+            string.IsNullOrWhiteSpace(query.Sector) ? "[\"name\"]" :
+            $"[\"name\"~\"{Escape(Regex.Escape(query.Sector.Trim()))}\",i]";
         var overpassQuery = $"[out:json][timeout:25];{area}(nwr(area.searchArea){filter};);out center 100;";
         await Gate.WaitAsync(cancellationToken);
         try
         {
-            var delay = _lastRequest.AddSeconds(3) - DateTimeOffset.UtcNow;
-            if (delay > TimeSpan.Zero) await Task.Delay(delay, cancellationToken);
-            _lastRequest = DateTimeOffset.UtcNow;
-            using var request = new HttpRequestMessage(HttpMethod.Post, "https://overpass-api.de/api/interpreter")
-            {
-                Content = new FormUrlEncodedContent(new Dictionary<string, string> { ["data"] = overpassQuery })
-            };
-            using var response = await client.SendAsync(request, cancellationToken);
-            if (!response.IsSuccessStatusCode) throw new HttpRequestException($"Overpass yanıtı: {(int)response.StatusCode}.");
+            using var response = await SendWithFallbackAsync(overpassQuery, cancellationToken);
             using var payload = await response.Content.ReadFromJsonAsync<JsonDocument>(cancellationToken: cancellationToken);
             var list = new List<Business>();
             if (payload?.RootElement.TryGetProperty("elements", out var elements) == true)
@@ -71,6 +80,7 @@ public sealed class OverpassSearchService(HttpClient client) : IBusinessSearchSe
                         PlaceId = $"osm:{GetElement(element, "type")}:{GetElement(element, "id")}",
                         Name = name, Category = query.Sector, Address = Address(tags, query),
                         Phone = Get(tags, "phone") ?? Get(tags, "contact:phone"), Website = website,
+                        SourceUrl = $"https://www.openstreetmap.org/{GetElement(element, "type")}/{GetElement(element, "id")}",
                         Latitude = latitude, Longitude = longitude, SourceId = ProviderId, SourceName = DisplayName
                     });
                 }
@@ -78,6 +88,48 @@ public sealed class OverpassSearchService(HttpClient client) : IBusinessSearchSe
             return new BusinessSearchPage(list, null);
         }
         finally { Gate.Release(); }
+    }
+
+    private async Task<HttpResponseMessage> SendWithFallbackAsync(string query, CancellationToken cancellationToken)
+    {
+        Exception? lastError = null;
+        foreach (var endpoint in _endpoints)
+        {
+            for (var attempt = 0; attempt < 2; attempt++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var delay = _lastRequest.Add(_rateInterval) - DateTimeOffset.UtcNow;
+                if (delay > TimeSpan.Zero) await Task.Delay(delay, cancellationToken);
+                _lastRequest = DateTimeOffset.UtcNow;
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                timeout.CancelAfter(_requestTimeout);
+                using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(endpoint, "interpreter"))
+                {
+                    Content = new FormUrlEncodedContent(new Dictionary<string, string> { ["data"] = query })
+                };
+                try
+                {
+                    var response = await client.SendAsync(request, timeout.Token);
+                    if (response.IsSuccessStatusCode) return response;
+                    var status = (int)response.StatusCode;
+                    response.Dispose();
+                    if (status is not (403 or 408 or 429 or >= 500))
+                        throw new HttpRequestException($"Overpass yanıtı: {status}.");
+                    lastError = new HttpRequestException($"Overpass geçici yanıtı: {status}.");
+                }
+                catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+                {
+                    lastError = new TimeoutException("Overpass isteği zaman aşımına uğradı.");
+                }
+                catch (HttpRequestException error)
+                {
+                    lastError = error;
+                    if (error.Message.StartsWith("Overpass yanıtı:", StringComparison.Ordinal)) throw;
+                }
+                if (attempt == 0) await Task.Delay(_retryDelay, cancellationToken);
+            }
+        }
+        throw lastError ?? new HttpRequestException("Overpass sunucularına erişilemiyor.");
     }
 
     private static string TurkishTitle(string value)
@@ -89,6 +141,13 @@ public sealed class OverpassSearchService(HttpClient client) : IBusinessSearchSe
     private static (string Key, string Value)? SectorTag(string sector) => sector.Trim().ToLowerInvariant() switch
     {
         "restoran" => ("amenity", "restaurant"), "kafe" => ("amenity", "cafe"),
+        "kadın kuaförü" or "erkek kuaförü" or "berber" => ("shop", "hairdresser"),
+        "güzellik salonu" or "güzellik merkezi" => ("shop", "beauty"),
+        "düğün salonu" => ("amenity", "events_venue"),
+        "oto yıkama" => ("amenity", "car_wash"),
+        "mobilyacı" => ("shop", "furniture"),
+        "spor salonu" => ("leisure", "fitness_centre"),
+        "butik" => ("shop", "clothes"),
         "otel" => ("tourism", "hotel"), "eczane" => ("amenity", "pharmacy"),
         "kuaför" => ("shop", "hairdresser"), "diş kliniği" => ("amenity", "dentist"),
         "veteriner" => ("amenity", "veterinary"), "çiçekçi" => ("shop", "florist"),

@@ -1,3 +1,4 @@
+using System.Net.Http;
 using System.IO;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
@@ -26,9 +27,10 @@ public sealed class MainViewModel(IEnumerable<IBusinessSearchService> providers,
     private string _connectionStatus = "Demo sağlayıcı · canlı API kapalı";
     private string? _nextPageToken;
     private bool _appendAcrossProviders;
-    private readonly HashSet<string> _seen = [];
     private string _status = "Hazır · Demo sağlayıcı etkin";
     private CancellationTokenSource? _searchCancellation;
+    private ICommand? _searchCommand;
+    private ICommand? _nextPageCommand;
     private readonly ApiKeyVault _vault = new(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "IsletmeBulucuPro", "places.key"));
     public ObservableCollection<Business> Results { get; } = [];
     public IReadOnlyList<IBusinessSearchService> Providers => _providers;
@@ -80,29 +82,48 @@ public sealed class MainViewModel(IEnumerable<IBusinessSearchService> providers,
     public ICommand ExportCsvCommand => new AsyncCommand(() => Crm.ExportAsync(false));
     public ICommand ExportXlsxCommand => new AsyncCommand(() => Crm.ExportAsync(true));
     public ICommand SaveKeyCommand => new RelayCommand(() => { try { _vault.Save(ApiKey); ApiKey = ""; Status = "API anahtarı Windows kasasında saklandı; canlı arama lisans doğrulamasına kadar kapalı."; } catch (Exception) { Status = "Anahtar saklanamadı."; } });
-    public ICommand NextPageCommand => new AsyncCommand(() => SearchAsync(true));
+    public ICommand NextPageCommand => _nextPageCommand ??= new AsyncCommand(() => SearchAsync(true));
     public string Status { get => _status; private set { _status = value; OnPropertyChanged(); } }
-    public ICommand SearchCommand => new AsyncCommand(() => SearchAsync());
+    public ICommand SearchCommand => _searchCommand ??= new AsyncCommand(() => SearchAsync());
     public ICommand CancelCommand => new RelayCommand(() => _searchCancellation?.Cancel());
     private async Task SearchAsync(bool nextPage = false)
     {
+        if (nextPage && _searchCancellation is not null) return;
         _searchCancellation?.Cancel();
-        _searchCancellation?.Dispose();
-        _searchCancellation = new CancellationTokenSource();
+        var cancellation = new CancellationTokenSource();
+        _searchCancellation = cancellation;
         try
         {
-            if (!nextPage) { if (!_appendAcrossProviders) { Results.Clear(); _seen.Clear(); } _appendAcrossProviders = false; _nextPageToken = null; OnPropertyChanged(nameof(ResultCount)); OnPropertyChanged(nameof(HasNextPage)); }
+            if (!nextPage) { if (!_appendAcrossProviders) { Results.Clear(); } _appendAcrossProviders = false; _nextPageToken = null; OnPropertyChanged(nameof(ResultCount)); OnPropertyChanged(nameof(HasNextPage)); }
             if (nextPage && _nextPageToken is null) { Status = "Başka sayfa yok."; return; }
             Status = "Aranıyor…";
-            var page = await SelectedProvider.SearchAsync(new BusinessSearchQuery(City, District, Sector, Query, WithoutWebsite, _nextPageToken), _searchCancellation.Token);
-            foreach (var business in page.Businesses) if ((!WithPhone || !string.IsNullOrWhiteSpace(business.Phone)) && (!WithWebsite || !string.IsNullOrWhiteSpace(business.Website)) && _seen.Add(BusinessIdentity.Key(business))) Results.Add(business);
+            var page = await SelectedProvider.SearchAsync(new BusinessSearchQuery(City, District, Sector, Query, WithoutWebsite, _nextPageToken), cancellation.Token);
+            foreach (var business in page.Businesses)
+            {
+                if (WithPhone && string.IsNullOrWhiteSpace(business.Phone)) continue;
+                if (WithWebsite && string.IsNullOrWhiteSpace(business.Website)) continue;
+                var existing = Results.FirstOrDefault(item => BusinessMerger.SameBusiness(item, business));
+                if (existing is null) Results.Add(business);
+                else Results[Results.IndexOf(existing)] = BusinessMerger.Merge(existing, business);
+            }
             _nextPageToken = page.NextPageToken;
             OnPropertyChanged(nameof(ResultCount));
             OnPropertyChanged(nameof(HasNextPage));
-            Status = $"{Results.Count} sonuç · {SelectedProvider.DisplayName}";
+            Status = Results.Count == 0 ? "Sonuç bulunamadı. Bölge veya sektör filtresini değiştirin." :
+                $"{Results.Count} sonuç · {SelectedProvider.DisplayName}";
         }
-        catch (OperationCanceledException) { Status = "Arama iptal edildi"; }
-        catch (Exception) { Status = "Arama tamamlanamadı. Daha sonra tekrar deneyin."; }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+            if (ReferenceEquals(_searchCancellation, cancellation)) Status = "Arama kullanıcı tarafından iptal edildi.";
+        }
+        catch (TimeoutException) { Status = "Kaynak zaman aşımına uğradı. Daha sonra tekrar deneyin."; }
+        catch (HttpRequestException e) { Status = $"Kaynağa bağlanılamadı: {e.Message}"; }
+        catch (Exception e) { Status = $"Arama başarısız: {e.Message}"; }
+        finally
+        {
+            if (ReferenceEquals(_searchCancellation, cancellation)) _searchCancellation = null;
+            cancellation.Dispose();
+        }
     }
     public event PropertyChangedEventHandler? PropertyChanged;
     private void OnPropertyChanged([CallerMemberName] string? name = null) => PropertyChanged?.Invoke(this, new(name));

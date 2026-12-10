@@ -15,6 +15,10 @@ public sealed class Business
     public bool IsDemo { get; set; }
     public string SourceId { get; set; } = "";
     public string SourceName { get; set; } = "";
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public string? SourceUrl { get; set; }
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public string WebsiteInformation => string.IsNullOrWhiteSpace(Website) ? "Bilgi yok" : "Kayıtlı";
     public double? Latitude { get; set; }
     public double? Longitude { get; set; }
     public DateTime AddedUtc { get; set; } = DateTime.UtcNow;
