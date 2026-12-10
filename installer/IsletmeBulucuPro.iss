@@ -17,8 +17,6 @@ SetupIconFile=installer\app.ico
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
-LanguageDetectionMethod=none
-WizardLanguage=tr
 [Languages]
 Name: "turkish"; MessagesFile: "compiler:Languages\Turkish.isl"
 [Tasks]

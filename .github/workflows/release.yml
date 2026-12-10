@@ -27,7 +27,10 @@ jobs:
         run: |
           choco install innosetup --no-progress -y
           $version = if ($env:GITHUB_REF -match '^refs/tags/v(.+)$') { $Matches[1] } else { '1.0.0' }
-          iscc /DAppVersion=$version installer/IsletmeBulucuPro.iss
+          $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $compiler)) { throw "Inno Setup compiler missing at $compiler" }
+          & $compiler "/DAppVersion=$version" installer/IsletmeBulucuPro.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Copy-Item artifacts/portable/IsletmeBulucuPro.exe artifacts/IsletmeBulucuPro-Portable-win-x64.exe
           Get-FileHash artifacts/IsletmeBulucuPro-Portable-win-x64.exe -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  IsletmeBulucuPro-Portable-win-x64.exe" } | Set-Content artifacts/SHA256SUMS.txt
           Get-FileHash artifacts/IsletmeBulucuPro-Setup-win-x64.exe -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  IsletmeBulucuPro-Setup-win-x64.exe" } | Add-Content artifacts/SHA256SUMS.txt
