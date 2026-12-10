@@ -9,3 +9,7 @@ WPF sunum katmanı, MVVM görünüm modeli, DI ile kaydedilmiş arama servisi ve
 OpenStreetMap sağlayıcısı Overpass üzerinden anlık sorgu yapar; verileri yerel SQLite veritabanına yazmaz. İstekler iptal edilebilir, 35 saniye HTTP zaman aşımı ve sağlayıcı içi üç saniye aralık uygulanır. Web kaynağı soyutlaması yalnızca yapılandırılmış HTTPS uç noktalarını kabul eder. Canlı web kaynağı bu sürümde kayıtlı değildir. Kaynaklar arası mükerrerlik için telefon veya ad/konum temelli kimlik üretilir.
 
 Kaynak değiştirip yeniden arandığında sonuçlar mevcut listeye eklenir. Aynı kaynakta yeni arama listeyi sıfırlar. Böylece kaynaklar arası telefon veya ad/konum eşleşen tekrarlar ayıklanır.
+
+## CRM ve web analizi
+
+CRM verileri eski arama veritabanından ayrı `%LocalAppData%/IsletmeBulucuPro/crm.db` içinde EF Core/SQLite ile tutulur. Uygulama ilk açılışta yalnızca bu yeni dosyanın şemasını oluşturur. Müşteri, görüşme ve web sitesi analiz kayıtları ilişkisel olarak bağlanır. Mükerrer kontrolü normalize telefon veya ad/adres anahtarına dayanır. CSV UTF-8 BOM ile, XLSX ClosedXML ile yazılır; Google kaynaklı kayıtlar CRM'e ve dışa aktarmaya kabul edilmez. Web analizinde özel IP'ler engellenir, DNS bağlantı sırasında yeniden doğrulanır, yönlendirme izlenmez, 15 saniye zaman aşımı ve alan adı başına beş saniye aralık uygulanır. Puan HTTPS, title, description, H1 ve viewport ölçümlerinin her biri için 20 puandır.

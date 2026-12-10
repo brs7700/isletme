@@ -8,7 +8,7 @@ using IsletmeBulucuPro.Services;
 
 namespace IsletmeBulucuPro.ViewModels;
 
-public sealed class MainViewModel(IEnumerable<IBusinessSearchService> providers) : INotifyPropertyChanged
+public sealed class MainViewModel(IEnumerable<IBusinessSearchService> providers, CrmViewModel crm) : INotifyPropertyChanged
 {
     private readonly IReadOnlyList<IBusinessSearchService> _providers = providers.ToArray();
     private IBusinessSearchService? _selectedProvider;
@@ -21,6 +21,8 @@ public sealed class MainViewModel(IEnumerable<IBusinessSearchService> providers)
     private bool _withPhone;
     private bool _withWebsite;
     private bool _showSettings;
+    private bool _showCrm;
+    private Business? _selectedBusiness;
     private string _connectionStatus = "Demo sağlayıcı · canlı API kapalı";
     private string? _nextPageToken;
     private bool _appendAcrossProviders;
@@ -48,8 +50,11 @@ public sealed class MainViewModel(IEnumerable<IBusinessSearchService> providers)
     public string District { get => _district; set { _district = value; OnPropertyChanged(); } }
     public string Sector { get => _sector; set { _sector = value; OnPropertyChanged(); } }
     public string ApiKey { get => _apiKey; set { _apiKey = value; OnPropertyChanged(); } }
+    public CrmViewModel Crm { get; } = crm;
+    public Business? SelectedBusiness { get => _selectedBusiness; set { _selectedBusiness = value; OnPropertyChanged(); } }
     public bool ShowSettings { get => _showSettings; set { _showSettings = value; OnPropertyChanged(); OnPropertyChanged(nameof(ShowSearch)); } }
-    public bool ShowSearch => !ShowSettings;
+    public bool ShowCrm { get => _showCrm; set { _showCrm = value; OnPropertyChanged(); OnPropertyChanged(nameof(ShowSearch)); } }
+    public bool ShowSearch => !ShowSettings && !ShowCrm;
     public string ConnectionStatus => _connectionStatus;
     public string QuotaStatus => "Günlük 0/30 · Aylık 0/900 (demo)";
     public int ResultCount => Results.Count;
@@ -57,8 +62,23 @@ public sealed class MainViewModel(IEnumerable<IBusinessSearchService> providers)
     public bool WithPhone { get => _withPhone; set { _withPhone = value; OnPropertyChanged(); } }
     public bool WithWebsite { get => _withWebsite; set { _withWebsite = value; OnPropertyChanged(); } }
     public bool WithoutWebsite { get => _withoutWebsite; set { _withoutWebsite = value; OnPropertyChanged(); } }
-    public ICommand ShowSearchCommand => new RelayCommand(() => ShowSettings = false);
-    public ICommand ShowSettingsCommand => new RelayCommand(() => ShowSettings = true);
+    public ICommand ShowSearchCommand => new RelayCommand(() => { ShowSettings = false; ShowCrm = false; });
+    public ICommand ShowSettingsCommand => new RelayCommand(() => { ShowCrm = false; ShowSettings = true; });
+    public ICommand ShowCrmCommand => new AsyncCommand(async () => { ShowSettings = false; ShowCrm = true; await Crm.RefreshAsync(); });
+    public ICommand ImportBusinessCommand => new AsyncCommand(async () =>
+    {
+        if (SelectedBusiness is null) { Status = "Önce bir işletme seçin."; return; }
+        await Crm.ImportAsync(SelectedBusiness, SelectedProvider);
+        Status = Crm.Message;
+    });
+    public ICommand CrmRefreshCommand => new AsyncCommand(Crm.RefreshAsync);
+    public ICommand CrmNewCommand => new RelayCommand(Crm.New);
+    public ICommand CrmSaveCommand => new AsyncCommand(Crm.SaveAsync);
+    public ICommand CrmDeleteCommand => new AsyncCommand(Crm.DeleteAsync);
+    public ICommand CrmContactCommand => new AsyncCommand(Crm.AddContactAsync);
+    public ICommand CrmAnalyzeCommand => new AsyncCommand(Crm.AnalyzeAsync);
+    public ICommand ExportCsvCommand => new AsyncCommand(() => Crm.ExportAsync(false));
+    public ICommand ExportXlsxCommand => new AsyncCommand(() => Crm.ExportAsync(true));
     public ICommand SaveKeyCommand => new RelayCommand(() => { try { _vault.Save(ApiKey); ApiKey = ""; Status = "API anahtarı Windows kasasında saklandı; canlı arama lisans doğrulamasına kadar kapalı."; } catch (Exception) { Status = "Anahtar saklanamadı."; } });
     public ICommand NextPageCommand => new AsyncCommand(() => SearchAsync(true));
     public string Status { get => _status; private set { _status = value; OnPropertyChanged(); } }

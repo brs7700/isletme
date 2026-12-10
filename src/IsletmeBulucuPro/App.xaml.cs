@@ -20,6 +20,12 @@ public partial class App : System.Windows.Application
         _host = Host.CreateDefaultBuilder().ConfigureServices(services =>
         {
             services.AddDbContext<AppDbContext>(options => options.UseSqlite($"Data Source={Path.Combine(dataDirectory, "isletme.db")}"));
+            services.AddDbContextFactory<CrmDbContext>(options => options.UseSqlite($"Data Source={Path.Combine(dataDirectory, "crm.db")}"));
+            services.AddTransient<CrmService>();
+            services.AddTransient<CustomerExportService>();
+            services.AddSingleton<PublicUrlGuard>();
+            services.AddSingleton(provider => new WebsiteAnalyzer(WebsiteAnalyzer.CreateProtectedClient(provider.GetRequiredService<PublicUrlGuard>()), provider.GetRequiredService<PublicUrlGuard>()));
+            services.AddTransient<CrmViewModel>();
             services.AddSingleton<IBusinessSearchService, DemoBusinessSearchService>();
             services.AddHttpClient<OverpassSearchService>(client => { client.Timeout = TimeSpan.FromSeconds(35); client.DefaultRequestHeaders.UserAgent.ParseAdd("IsletmeBulucuPro/0.1 (contact: GitHub brs7700/isletme)"); });
             services.AddTransient<IBusinessSearchService>(provider => provider.GetRequiredService<OverpassSearchService>());
@@ -29,6 +35,8 @@ public partial class App : System.Windows.Application
         await _host.StartAsync();
         using var scope = _host.Services.CreateScope();
         await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.EnsureCreatedAsync();
+        await using (var crm = await scope.ServiceProvider.GetRequiredService<IDbContextFactory<CrmDbContext>>().CreateDbContextAsync())
+            await crm.Database.EnsureCreatedAsync();
         var window = _host.Services.GetRequiredService<MainWindow>();
         window.DataContext = _host.Services.GetRequiredService<MainViewModel>();
         window.Show();

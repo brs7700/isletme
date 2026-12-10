@@ -1,0 +1,140 @@
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
+using System.IO;
+using Microsoft.Win32;
+using IsletmeBulucuPro.Models;
+using IsletmeBulucuPro.Services;
+
+namespace IsletmeBulucuPro.ViewModels;
+
+public sealed class CrmViewModel(CrmService crm, CustomerExportService exporter, WebsiteAnalyzer analyzer) : INotifyPropertyChanged
+{
+    private Customer _editor = new();
+    private Customer? _selectedCustomer;
+    private string _message = "Müşteri kayıtları yükleniyor";
+    private string _contactNote = "";
+    private string _filterSector = "";
+    private string _filterDistrict = "";
+    private CustomerStatus? _filterStatus;
+    private DateTime? _filterFrom;
+    private DateTime? _filterTo;
+    private WebsiteAudit? _lastAudit;
+    public ObservableCollection<Customer> Customers { get; } = [];
+    public ObservableCollection<ContactEvent> History { get; } = [];
+    public IReadOnlyList<CustomerStatus> Statuses { get; } = Enum.GetValues<CustomerStatus>();
+    public Customer Editor { get => _editor; set { _editor = value; Changed(); } }
+    public Customer? SelectedCustomer
+    {
+        get => _selectedCustomer;
+        set
+        {
+            _selectedCustomer = value;
+            Editor = value is null ? new() : new Customer
+            {
+                Id = value.Id, Name = value.Name, Phone = value.Phone, Sector = value.Sector,
+                District = value.District, Address = value.Address, Website = value.Website, Notes = value.Notes,
+                Status = value.Status, ReminderUtc = value.ReminderUtc, CreatedUtc = value.CreatedUtc,
+                SourceId = value.SourceId, CanExport = value.CanExport
+            };
+            Changed();
+            _ = LoadHistoryAsync();
+        }
+    }
+    public string Message { get => _message; private set { _message = value; Changed(); } }
+    public string ContactNote { get => _contactNote; set { _contactNote = value; Changed(); } }
+    public string FilterSector { get => _filterSector; set { _filterSector = value; Changed(); } }
+    public string FilterDistrict { get => _filterDistrict; set { _filterDistrict = value; Changed(); } }
+    public CustomerStatus? FilterStatus { get => _filterStatus; set { _filterStatus = value; Changed(); } }
+    public DateTime? FilterFrom { get => _filterFrom; set { _filterFrom = value; Changed(); } }
+    public DateTime? FilterTo { get => _filterTo; set { _filterTo = value; Changed(); } }
+    public WebsiteAudit? LastAudit { get => _lastAudit; private set { _lastAudit = value; Changed(); } }
+    private CustomerFilter CurrentFilter => new(FilterFrom, FilterTo, FilterSector, FilterDistrict, FilterStatus);
+
+    public async Task RefreshAsync()
+    {
+        try
+        {
+            Customers.Clear();
+            foreach (var customer in await crm.ListAsync(CurrentFilter)) Customers.Add(customer);
+            Message = $"{Customers.Count} müşteri";
+        }
+        catch (Exception e) { Message = e.Message; }
+    }
+    public async Task SaveAsync()
+    {
+        try { await crm.SaveAsync(Editor); SelectedCustomer = null; await RefreshAsync(); Message = "Müşteri kaydedildi."; }
+        catch (Exception e) { Message = e.Message; }
+    }
+    public async Task DeleteAsync()
+    {
+        if (SelectedCustomer is null) { Message = "Silinecek müşteriyi seçin."; return; }
+        try { await crm.DeleteAsync(SelectedCustomer.Id); SelectedCustomer = null; await RefreshAsync(); Message = "Müşteri silindi."; }
+        catch (Exception e) { Message = e.Message; }
+    }
+    public void New() => SelectedCustomer = null;
+    public async Task AddContactAsync()
+    {
+        if (SelectedCustomer is null) { Message = "Önce kayıtlı bir müşteri seçin."; return; }
+        try { await crm.AddContactAsync(SelectedCustomer.Id, ContactNote); ContactNote = ""; await LoadHistoryAsync(); Message = "Görüşme kaydedildi."; }
+        catch (Exception e) { Message = e.Message; }
+    }
+    private async Task LoadHistoryAsync()
+    {
+        History.Clear();
+        LastAudit = null;
+        if (SelectedCustomer is null) return;
+        try
+        {
+            foreach (var item in await crm.HistoryAsync(SelectedCustomer.Id)) History.Add(item);
+            LastAudit = await crm.LatestAuditAsync(SelectedCustomer.Id);
+        }
+        catch (Exception e) { Message = e.Message; }
+    }
+    public async Task AnalyzeAsync()
+    {
+        if (SelectedCustomer is null) { Message = "Önce kayıtlı bir müşteri seçin."; return; }
+        try
+        {
+            LastAudit = await analyzer.AnalyzeAsync(SelectedCustomer.Id, Editor.Website);
+            await crm.AddAuditAsync(LastAudit);
+            Message = LastAudit.Summary;
+        }
+        catch (Exception e) { Message = $"Analiz başarısız: {e.Message}"; }
+    }
+    public async Task ExportAsync(bool xlsx)
+    {
+        var dialog = new SaveFileDialog
+        {
+            Filter = xlsx ? "Excel dosyası (*.xlsx)|*.xlsx" : "CSV dosyası (*.csv)|*.csv",
+            FileName = xlsx ? "musteriler.xlsx" : "musteriler.csv"
+        };
+        if (dialog.ShowDialog() != true) return;
+        try
+        {
+            if (xlsx) await exporter.ExportXlsxAsync(dialog.FileName, CurrentFilter);
+            else await exporter.ExportCsvAsync(dialog.FileName, CurrentFilter);
+            Message = "Dışa aktarma tamamlandı.";
+        }
+        catch (Exception e) { Message = $"Dışa aktarma başarısız: {e.Message}"; }
+    }
+    public async Task ImportAsync(Business business, IBusinessSearchService provider)
+    {
+        if (!provider.CanExport || provider.ProviderId == "google-places" || business.IsDemo || business.SourceId != provider.ProviderId)
+        { Message = "Bu kaynak kalıcı müşteri kaydına izin vermiyor."; return; }
+        try
+        {
+            await crm.SaveAsync(new Customer
+            {
+                Name = business.Name, Phone = business.Phone ?? "", Sector = business.Category,
+                Address = business.Address, Website = business.Website ?? "", SourceId = provider.ProviderId,
+                CanExport = provider.CanExport
+            });
+            await RefreshAsync();
+            Message = "İşletme CRM'e eklendi.";
+        }
+        catch (Exception e) { Message = e.Message; }
+    }
+    public event PropertyChangedEventHandler? PropertyChanged;
+    private void Changed([CallerMemberName] string? name = null) => PropertyChanged?.Invoke(this, new(name));
+}

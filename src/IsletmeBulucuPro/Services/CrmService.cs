@@ -1,0 +1,82 @@
+using Microsoft.EntityFrameworkCore;
+using IsletmeBulucuPro.Models;
+
+namespace IsletmeBulucuPro.Services;
+
+public sealed record CustomerFilter(DateTime? FromUtc = null, DateTime? ToUtc = null, string? Sector = null, string? District = null, CustomerStatus? Status = null);
+
+public sealed class CrmService(IDbContextFactory<CrmDbContext> factory)
+{
+    public async Task<IReadOnlyList<Customer>> ListAsync(CustomerFilter filter, CancellationToken token = default)
+    {
+        await using var db = await factory.CreateDbContextAsync(token);
+        IQueryable<Customer> query = db.Customers.AsNoTracking();
+        if (filter.FromUtc is DateTime from) query = query.Where(x => x.CreatedUtc >= from);
+        if (filter.ToUtc is DateTime to) query = query.Where(x => x.CreatedUtc < to.AddDays(1));
+        if (!string.IsNullOrWhiteSpace(filter.Sector)) query = query.Where(x => x.Sector == filter.Sector);
+        if (!string.IsNullOrWhiteSpace(filter.District)) query = query.Where(x => x.District == filter.District);
+        if (filter.Status is CustomerStatus status) query = query.Where(x => x.Status == status);
+        return await query.OrderByDescending(x => x.CreatedUtc).ToListAsync(token);
+    }
+
+    public async Task<Customer> SaveAsync(Customer customer, CancellationToken token = default)
+    {
+        if (string.IsNullOrWhiteSpace(customer.Name)) throw new ArgumentException("İşletme adı gerekli.");
+        if (customer.SourceId == "google-places" || !customer.CanExport)
+            throw new InvalidOperationException("Bu kaynaktan kalıcı müşteri kaydına izin verilmiyor.");
+        await using var db = await factory.CreateDbContextAsync(token);
+        var phone = new string(customer.Phone.Where(char.IsDigit).ToArray());
+        var normalizedName = customer.Name.Trim().ToUpperInvariant();
+        var normalizedAddress = customer.Address.Trim().ToUpperInvariant();
+        customer.DuplicateKey = phone.Length >= 10 ? $"phone:{phone[^10..]}" : $"name:{normalizedName}:{normalizedAddress}";
+        if (await db.Customers.AnyAsync(x => x.Id != customer.Id && x.DuplicateKey == customer.DuplicateKey, token))
+            throw new InvalidOperationException("Bu müşteri zaten kayıtlı.");
+        if (customer.Id == 0) db.Customers.Add(customer);
+        else
+        {
+            var existing = await db.Customers.FindAsync([customer.Id], token) ?? throw new InvalidOperationException("Müşteri bulunamadı.");
+            db.Entry(existing).CurrentValues.SetValues(customer);
+        }
+        await db.SaveChangesAsync(token);
+        return customer;
+    }
+
+    public async Task DeleteAsync(int id, CancellationToken token = default)
+    {
+        await using var db = await factory.CreateDbContextAsync(token);
+        var customer = await db.Customers.FindAsync([id], token) ?? throw new InvalidOperationException("Müşteri bulunamadı.");
+        db.Customers.Remove(customer);
+        await db.SaveChangesAsync(token);
+    }
+
+    public async Task AddContactAsync(int customerId, string note, CancellationToken token = default)
+    {
+        if (string.IsNullOrWhiteSpace(note)) throw new ArgumentException("Görüşme notu boş olamaz.");
+        await using var db = await factory.CreateDbContextAsync(token);
+        if (!await db.Customers.AnyAsync(x => x.Id == customerId, token)) throw new InvalidOperationException("Müşteri bulunamadı.");
+        db.ContactEvents.Add(new ContactEvent { CustomerId = customerId, Note = note.Trim() });
+        await db.SaveChangesAsync(token);
+    }
+
+    public async Task<IReadOnlyList<ContactEvent>> HistoryAsync(int customerId, CancellationToken token = default)
+    {
+        await using var db = await factory.CreateDbContextAsync(token);
+        return await db.ContactEvents.AsNoTracking().Where(x => x.CustomerId == customerId)
+            .OrderByDescending(x => x.OccurredUtc).ToListAsync(token);
+    }
+
+    public async Task<WebsiteAudit?> LatestAuditAsync(int customerId, CancellationToken token = default)
+    {
+        await using var db = await factory.CreateDbContextAsync(token);
+        return await db.WebsiteAudits.AsNoTracking().Where(x => x.CustomerId == customerId)
+            .OrderByDescending(x => x.CheckedUtc).FirstOrDefaultAsync(token);
+    }
+
+    public async Task AddAuditAsync(WebsiteAudit audit, CancellationToken token = default)
+    {
+        await using var db = await factory.CreateDbContextAsync(token);
+        if (!await db.Customers.AnyAsync(x => x.Id == audit.CustomerId, token)) throw new InvalidOperationException("Müşteri bulunamadı.");
+        db.WebsiteAudits.Add(audit);
+        await db.SaveChangesAsync(token);
+    }
+}

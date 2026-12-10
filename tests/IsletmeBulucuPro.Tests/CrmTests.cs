@@ -1,0 +1,102 @@
+using System.IO;
+using System.Net;
+using System.Net.Http;
+using ClosedXML.Excel;
+using Microsoft.EntityFrameworkCore;
+using IsletmeBulucuPro.Models;
+using IsletmeBulucuPro.Services;
+using Xunit;
+
+namespace IsletmeBulucuPro.Tests;
+
+public class CrmTests
+{
+    [Fact]
+    public async Task Customer_crud_duplicate_history_and_filters_use_sqlite()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".db");
+        try
+        {
+            var factory = Factory(path);
+            await using (var db = await factory.CreateDbContextAsync()) await db.Database.EnsureCreatedAsync();
+            var crm = new CrmService(factory);
+            var customer = await crm.SaveAsync(new Customer { Name = "Çiçekçi", Phone = "+90 212 123 45 67", Sector = "Çiçekçi", District = "Kadıköy" });
+            await Assert.ThrowsAsync<InvalidOperationException>(() => crm.SaveAsync(new Customer { Name = "Başka", Phone = "0212 123 45 67" }));
+            customer.Status = CustomerStatus.Arandı;
+            await crm.SaveAsync(customer);
+            await crm.AddContactAsync(customer.Id, "Telefonla görüşüldü");
+            Assert.Single(await crm.HistoryAsync(customer.Id));
+            Assert.Single(await crm.ListAsync(new CustomerFilter(Sector: "Çiçekçi", District: "Kadıköy", Status: CustomerStatus.Arandı)));
+            await crm.DeleteAsync(customer.Id);
+            Assert.Empty(await crm.ListAsync(new CustomerFilter()));
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public async Task Csv_and_xlsx_preserve_turkish_and_exclude_forbidden_source()
+    {
+        var dbPath = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".db");
+        var csvPath = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".csv");
+        var xlsxPath = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".xlsx");
+        try
+        {
+            var factory = Factory(dbPath);
+            await using (var db = await factory.CreateDbContextAsync()) await db.Database.EnsureCreatedAsync();
+            var crm = new CrmService(factory);
+            await crm.SaveAsync(new Customer { Name = "İzmir Çiçek", SourceId = "manual" });
+            await Assert.ThrowsAsync<InvalidOperationException>(() => crm.SaveAsync(new Customer { Name = "Google", SourceId = "google-places" }));
+            var export = new CustomerExportService(crm);
+            await export.ExportCsvAsync(csvPath, new CustomerFilter());
+            await export.ExportXlsxAsync(xlsxPath, new CustomerFilter());
+            Assert.Contains("İzmir Çiçek", File.ReadAllText(csvPath));
+            Assert.Equal(0xEF, File.ReadAllBytes(csvPath)[0]);
+            using var workbook = new XLWorkbook(xlsxPath);
+            Assert.Equal("İzmir Çiçek", workbook.Worksheet(1).Cell(2, 1).GetString());
+        }
+        finally { File.Delete(dbPath); File.Delete(csvPath); File.Delete(xlsxPath); }
+    }
+
+    private static IDbContextFactory<CrmDbContext> Factory(string path)
+    {
+        var options = new DbContextOptionsBuilder<CrmDbContext>().UseSqlite($"Data Source={path}").Options;
+        return new TestFactory(options);
+    }
+    private sealed class TestFactory(DbContextOptions<CrmDbContext> options) : IDbContextFactory<CrmDbContext>
+    {
+        public CrmDbContext CreateDbContext() => new(options);
+    }
+}
+
+public class WebsiteAnalyzerTests
+{
+    [Fact]
+    public async Task Public_page_receives_explainable_score()
+    {
+        var guard = new PublicUrlGuard((_, _) => Task.FromResult(new[] { IPAddress.Parse("93.184.215.14") }));
+        var client = new HttpClient(new FakeHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent("<html><head><title>İşletme</title><meta name='description' content='Açıklama'><meta name='viewport' content='width=device-width'></head><body><h1>Başlık</h1></body></html>")
+        }));
+        var audit = await new WebsiteAnalyzer(client, guard).AnalyzeAsync(12, "https://example.com");
+        Assert.Equal(100, audit.Score);
+        Assert.Equal(12, audit.CustomerId);
+    }
+
+    [Theory]
+    [InlineData("http://127.0.0.1/")]
+    [InlineData("http://localhost/")]
+    [InlineData("http://192.168.1.2/")]
+    public async Task Private_targets_are_blocked(string url)
+    {
+        var guard = new PublicUrlGuard((_, _) => Task.FromResult(new[] { IPAddress.Loopback }));
+        var client = new HttpClient(new FakeHandler(_ => throw new Exception("Network must not be called")));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => new WebsiteAnalyzer(client, guard).AnalyzeAsync(1, url));
+    }
+
+    private sealed class FakeHandler(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            => Task.FromResult(respond(request));
+    }
+}
