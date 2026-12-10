@@ -16,3 +16,7 @@ Google Places canlı araması lisans doğrulamasına kadar kapalıdır. Demo son
 ## Geliştirme
 
 Windows üzerinde .NET 10 SDK ile `dotnet test tests/IsletmeBulucuPro.Tests/IsletmeBulucuPro.Tests.csproj -c Release` ve `dotnet run --project src/IsletmeBulucuPro` komutlarını kullanın. Veriler `%LocalAppData%/IsletmeBulucuPro` altında tutulur. Eski `isletme.db` dosyası ile yeni `crm.db` dosyası ayrıdır.
+
+## v0.3.0-preview bağlantı durumu
+
+Uygulama beş kamu Overpass sunucusunu sırayla dener. İstek başına 45 saniye, arama başına 90 saniye sınırı vardır. Bu sınırlar kullanıcı bilgisayarının ağ erişimine bağlıdır. 10 Aralık 2026'da GitHub Windows runner üzerinde testler başarılı olsa da kamu Overpass durum uç noktaları 400/500/502 veya ağ hatası döndürdü. Canlı işletme yanıtı doğrulanmadı. Google canlı araması kapalı kalır. HTML rehber kaynağı için kullanım izni doğrulanamadığından hiçbir rehber otomatik toplama için etkin değildir.
