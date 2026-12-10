@@ -11,4 +11,19 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
-      - run: dotnet test tests/IsletmeBulucuPro.Tests/IsletmeBulucuPro.Tests.csproj -c Release --nologo
+      - name: Run tests
+        shell: pwsh
+        run: |
+          dotnet test tests/IsletmeBulucuPro.Tests/IsletmeBulucuPro.Tests.csproj -c Release --nologo --logger "trx;LogFileName=results.trx"
+          $result = $LASTEXITCODE
+          if ($result -ne 0) {
+            $file = Get-ChildItem tests/IsletmeBulucuPro.Tests/TestResults -Filter results.trx -Recurse | Select-Object -First 1
+            if ($file) {
+              [xml]$trx = Get-Content $file.FullName
+              $trx.TestRun.Results.UnitTestResult | Where-Object outcome -eq 'Failed' | ForEach-Object {
+                $message = $_.Output.ErrorInfo.Message -replace '[\r\n]+', ' '
+                Write-Output "::error title=$($_.testName)::$message"
+              }
+            }
+            exit $result
+          }
