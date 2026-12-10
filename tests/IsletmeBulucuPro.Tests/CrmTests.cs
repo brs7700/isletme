@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http;
 using ClosedXML.Excel;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Data.Sqlite;
 using IsletmeBulucuPro.Models;
 using IsletmeBulucuPro.Services;
 using Xunit;
@@ -30,7 +31,7 @@ public class CrmTests
             await crm.DeleteAsync(customer.Id);
             Assert.Empty(await crm.ListAsync(new CustomerFilter()));
         }
-        finally { File.Delete(path); }
+        finally { SqliteConnection.ClearAllPools(); File.Delete(path); }
     }
 
     [Fact]
@@ -54,7 +55,7 @@ public class CrmTests
             using var workbook = new XLWorkbook(xlsxPath);
             Assert.Equal("İzmir Çiçek", workbook.Worksheet(1).Cell(2, 1).GetString());
         }
-        finally { File.Delete(dbPath); File.Delete(csvPath); File.Delete(xlsxPath); }
+        finally { SqliteConnection.ClearAllPools(); File.Delete(dbPath); File.Delete(csvPath); File.Delete(xlsxPath); }
     }
 
     private static IDbContextFactory<CrmDbContext> Factory(string path)
