@@ -8,12 +8,12 @@ AppName={#AppName}
 AppVersion={#AppVersion}
 DefaultDirName={autopf}\Isletme Bulucu Pro
 DefaultGroupName={#AppName}
-OutputDir=artifacts
+OutputDir=..\artifacts
 OutputBaseFilename=IsletmeBulucuPro-Setup-win-x64
 ArchitecturesInstallIn64BitMode=x64
 PrivilegesRequired=admin
 UninstallDisplayIcon={app}\IsletmeBulucuPro.exe
-SetupIconFile=installer\app.ico
+SetupIconFile=app.ico
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
@@ -22,7 +22,7 @@ Name: "turkish"; MessagesFile: "compiler:Languages\Turkish.isl"
 [Tasks]
 Name: "desktopicon"; Description: "Masaüstü kısayolu oluştur"; Flags: unchecked
 [Files]
-Source: "artifacts\portable\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\artifacts\portable\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 [Icons]
 Name: "{group}\İşletme Bulucu Pro"; Filename: "{app}\IsletmeBulucuPro.exe"
 Name: "{autodesktop}\İşletme Bulucu Pro"; Filename: "{app}\IsletmeBulucuPro.exe"; Tasks: desktopicon
