@@ -192,8 +192,8 @@
                     <StackPanel>
                         <TextBlock Text="Google Places API anahtarı" FontSize="17" FontWeight="SemiBold"/>
                         <TextBlock Text="Anahtar Windows DPAPI ile bu kullanıcı için şifrelenir." Foreground="{StaticResource MutedBrush}" Margin="0,8,0,14"/>
-                        <PasswordBox Width="440" Height="40" HorizontalAlignment="Left" Background="#101B2D" Foreground="White" BorderBrush="#43556E" Padding="10,7" PasswordChanged="OnApiKeyChanged"/>
-                        <Button Content="Anahtarı kaydet" Command="{Binding SaveKeyCommand}" HorizontalAlignment="Left" Margin="0,12,0,24"/>
+                        <PasswordBox x:Name="ApiKeyBox" Width="440" Height="40" HorizontalAlignment="Left" Background="#101B2D" Foreground="White" BorderBrush="#43556E" Padding="10,7" PasswordChanged="OnApiKeyChanged"/>
+                        <Button Content="Anahtarı kaydet" Command="{Binding SaveKeyCommand}" Click="OnKeySaveClicked" HorizontalAlignment="Left" Margin="0,12,0,24"/>
                         <TextBlock Text="Bağlantı durumu" FontWeight="SemiBold"/>
                         <TextBlock Text="{Binding ConnectionStatus}" Foreground="{StaticResource MutedBrush}" Margin="0,6,0,18"/>
                         <TextBlock Text="Kota kullanımı" FontWeight="SemiBold"/>

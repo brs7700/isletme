@@ -26,6 +26,9 @@ public class CrmTests
             customer.Status = CustomerStatus.Arandı;
             await crm.SaveAsync(customer);
             await crm.AddContactAsync(customer.Id, "Telefonla görüşüldü");
+            var reopened = new CrmService(Factory(path));
+            Assert.Single(await reopened.ListAsync(new CustomerFilter()));
+            Assert.Equal(CustomerStatus.Arandı, (await reopened.ListAsync(new CustomerFilter()))[0].Status);
             Assert.Single(await crm.HistoryAsync(customer.Id));
             Assert.Single(await crm.ListAsync(new CustomerFilter(Sector: "Çiçekçi", District: "Kadıköy", Status: CustomerStatus.Arandı)));
             await crm.DeleteAsync(customer.Id);
@@ -50,6 +53,16 @@ public class CrmTests
             var export = new CustomerExportService(crm);
             await export.ExportCsvAsync(csvPath, new CustomerFilter());
             await export.ExportXlsxAsync(xlsxPath, new CustomerFilter());
+            const string secret = "test-secret-never-export";
+            var vaultPath = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".key");
+            try
+            {
+                new ApiKeyVault(vaultPath).Save(secret);
+                Assert.Equal(secret, new ApiKeyVault(vaultPath).Read());
+                Assert.DoesNotContain(secret, File.ReadAllText(csvPath));
+                Assert.DoesNotContain(secret, System.Text.Encoding.UTF8.GetString(File.ReadAllBytes(xlsxPath)));
+            }
+            finally { File.Delete(vaultPath); }
             Assert.Contains("İzmir Çiçek", File.ReadAllText(csvPath));
             Assert.Equal(0xEF, File.ReadAllBytes(csvPath)[0]);
             using var workbook = new XLWorkbook(xlsxPath);
@@ -82,6 +95,17 @@ public class WebsiteAnalyzerTests
         var audit = await new WebsiteAnalyzer(client, guard).AnalyzeAsync(12, "https://example.com");
         Assert.Equal(100, audit.Score);
         Assert.Equal(12, audit.CustomerId);
+    }
+
+    [Fact]
+    public async Task Http_error_is_reported_without_fake_seo_score()
+    {
+        var guard = new PublicUrlGuard((_, _) => Task.FromResult(new[] { IPAddress.Parse("93.184.215.14") }));
+        var client = new HttpClient(new FakeHandler(_ => new HttpResponseMessage(HttpStatusCode.NotFound)));
+        var audit = await new WebsiteAnalyzer(client, guard).AnalyzeAsync(1, "https://example.com");
+        Assert.Equal(404, audit.HttpStatus);
+        Assert.Equal(0, audit.Score);
+        Assert.Contains("404", audit.Summary);
     }
 
     [Theory]

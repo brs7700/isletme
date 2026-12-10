@@ -69,6 +69,7 @@ public sealed class CrmViewModel(CrmService crm, CustomerExportService exporter,
     public async Task DeleteAsync()
     {
         if (SelectedCustomer is null) { Message = "Silinecek müşteriyi seçin."; return; }
+        if (System.Windows.MessageBox.Show($"{SelectedCustomer.Name} silinsin mi?", "Müşteri silme", System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Warning) != System.Windows.MessageBoxResult.Yes) return;
         try { await crm.DeleteAsync(SelectedCustomer.Id); SelectedCustomer = null; await RefreshAsync(); Message = "Müşteri silindi."; }
         catch (Exception e) { Message = e.Message; }
     }
