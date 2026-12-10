@@ -13,6 +13,10 @@ public sealed class Business
     public double? Rating { get; set; }
     public int? ReviewCount { get; set; }
     public bool IsDemo { get; set; }
+    public string SourceId { get; set; } = "";
+    public string SourceName { get; set; } = "";
+    public double? Latitude { get; set; }
+    public double? Longitude { get; set; }
     public DateTime AddedUtc { get; set; } = DateTime.UtcNow;
 }
 

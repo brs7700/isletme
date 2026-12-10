@@ -1,0 +1,14 @@
+name: Windows tests
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet test tests/IsletmeBulucuPro.Tests/IsletmeBulucuPro.Tests.csproj -c Release --nologo

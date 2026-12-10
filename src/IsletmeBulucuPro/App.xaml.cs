@@ -21,6 +21,8 @@ public partial class App : System.Windows.Application
         {
             services.AddDbContext<AppDbContext>(options => options.UseSqlite($"Data Source={Path.Combine(dataDirectory, "isletme.db")}"));
             services.AddSingleton<IBusinessSearchService, DemoBusinessSearchService>();
+            services.AddHttpClient<OverpassSearchService>(client => { client.Timeout = TimeSpan.FromSeconds(35); client.DefaultRequestHeaders.UserAgent.ParseAdd("IsletmeBulucuPro/0.1 (contact: GitHub brs7700/isletme)"); });
+            services.AddTransient<IBusinessSearchService>(provider => provider.GetRequiredService<OverpassSearchService>());
             services.AddTransient<MainViewModel>();
             services.AddTransient<MainWindow>();
         }).Build();

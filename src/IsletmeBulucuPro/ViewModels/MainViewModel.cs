@@ -8,8 +8,10 @@ using IsletmeBulucuPro.Services;
 
 namespace IsletmeBulucuPro.ViewModels;
 
-public sealed class MainViewModel(IBusinessSearchService searchService) : INotifyPropertyChanged
+public sealed class MainViewModel(IEnumerable<IBusinessSearchService> providers) : INotifyPropertyChanged
 {
+    private readonly IReadOnlyList<IBusinessSearchService> _providers = providers.ToArray();
+    private IBusinessSearchService? _selectedProvider;
     private string _query = "";
     private string _city = "İSTANBUL";
     private string _district = "";
@@ -21,11 +23,24 @@ public sealed class MainViewModel(IBusinessSearchService searchService) : INotif
     private bool _showSettings;
     private string _connectionStatus = "Demo sağlayıcı · canlı API kapalı";
     private string? _nextPageToken;
+    private bool _appendAcrossProviders;
     private readonly HashSet<string> _seen = [];
     private string _status = "Hazır · Demo sağlayıcı etkin";
     private CancellationTokenSource? _searchCancellation;
     private readonly ApiKeyVault _vault = new(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "IsletmeBulucuPro", "places.key"));
     public ObservableCollection<Business> Results { get; } = [];
+    public IReadOnlyList<IBusinessSearchService> Providers => _providers;
+    public IBusinessSearchService SelectedProvider
+    {
+        get => _selectedProvider ??= _providers.First();
+        set { _appendAcrossProviders = _selectedProvider is not null && _selectedProvider != value && Results.Count > 0; _selectedProvider = value; _nextPageToken = null; OnPropertyChanged(); OnPropertyChanged(nameof(Attribution)); OnPropertyChanged(nameof(HasNextPage)); Status = $"{value.DisplayName} seçildi · Ara ile sonuçlara ekleyin"; }
+    }
+    public string Attribution => SelectedProvider.Attribution;
+    public ICommand TestConnectionCommand => new AsyncCommand(async () =>
+    {
+        try { Status = await SelectedProvider.TestConnectionAsync(CancellationToken.None) ? "Kaynağa bağlantı başarılı" : "Kaynağa erişilemiyor"; }
+        catch (Exception) { Status = "Bağlantı testi başarısız"; }
+    });
     public string Query { get => _query; set { _query = value; OnPropertyChanged(); } }
     public IReadOnlyList<string> Cities => TurkeyRegions.Cities;
     public IReadOnlyList<string> Districts => TurkeyRegions.Districts(City);
@@ -56,15 +71,15 @@ public sealed class MainViewModel(IBusinessSearchService searchService) : INotif
         _searchCancellation = new CancellationTokenSource();
         try
         {
-            if (!nextPage) { Results.Clear(); _seen.Clear(); _nextPageToken = null; OnPropertyChanged(nameof(ResultCount)); OnPropertyChanged(nameof(HasNextPage)); }
+            if (!nextPage) { if (!_appendAcrossProviders) { Results.Clear(); _seen.Clear(); } _appendAcrossProviders = false; _nextPageToken = null; OnPropertyChanged(nameof(ResultCount)); OnPropertyChanged(nameof(HasNextPage)); }
             if (nextPage && _nextPageToken is null) { Status = "Başka sayfa yok."; return; }
             Status = "Aranıyor…";
-            var page = await searchService.SearchAsync(new BusinessSearchQuery(City, District, Sector, Query, WithoutWebsite, _nextPageToken), _searchCancellation.Token);
-            foreach (var business in page.Businesses) if ((!WithPhone || !string.IsNullOrWhiteSpace(business.Phone)) && (!WithWebsite || !string.IsNullOrWhiteSpace(business.Website)) && _seen.Add(business.PlaceId)) Results.Add(business);
+            var page = await SelectedProvider.SearchAsync(new BusinessSearchQuery(City, District, Sector, Query, WithoutWebsite, _nextPageToken), _searchCancellation.Token);
+            foreach (var business in page.Businesses) if ((!WithPhone || !string.IsNullOrWhiteSpace(business.Phone)) && (!WithWebsite || !string.IsNullOrWhiteSpace(business.Website)) && _seen.Add(BusinessIdentity.Key(business))) Results.Add(business);
             _nextPageToken = page.NextPageToken;
             OnPropertyChanged(nameof(ResultCount));
             OnPropertyChanged(nameof(HasNextPage));
-            Status = $"{Results.Count} sonuç · Örnek veriler";
+            Status = $"{Results.Count} sonuç · {SelectedProvider.DisplayName}";
         }
         catch (OperationCanceledException) { Status = "Arama iptal edildi"; }
         catch (Exception) { Status = "Arama tamamlanamadı. Daha sonra tekrar deneyin."; }

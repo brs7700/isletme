@@ -11,6 +11,9 @@ public interface IBusinessSearchService
 {
     string ProviderId { get; }
     string DisplayName { get; }
+    string Attribution { get; }
+    bool CanExport { get; }
+    Task<bool> TestConnectionAsync(CancellationToken cancellationToken);
     Task<BusinessSearchPage> SearchAsync(BusinessSearchQuery query, CancellationToken cancellationToken);
 }
 
@@ -18,6 +21,9 @@ public sealed class DemoBusinessSearchService : IBusinessSearchService
 {
     public string ProviderId => "demo";
     public string DisplayName => "Örnek veri";
+    public string Attribution => "Örnek veri";
+    public bool CanExport => false;
+    public Task<bool> TestConnectionAsync(CancellationToken cancellationToken) => Task.FromResult(true);
     public Task<BusinessSearchPage> SearchAsync(BusinessSearchQuery query, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -26,7 +32,7 @@ public sealed class DemoBusinessSearchService : IBusinessSearchService
         {
             PlaceId = $"DEMO-{i}", Name = $"Örnek {query.Sector} {i + 1}", Category = query.Sector,
             Address = $"{query.District}, {query.City}", Phone = i % 2 == 0 ? "+90 212 000 00 00" : null,
-            Website = i % 2 == 0 ? "https://example.com" : null, Rating = 4.2, ReviewCount = 12, IsDemo = true
+            Website = i % 2 == 0 ? "https://example.com" : null, Rating = 4.2, ReviewCount = 12, IsDemo = true, SourceId = ProviderId, SourceName = DisplayName
         }).Where(x => !query.WithoutWebsite || x.Website is null).ToArray();
         return Task.FromResult(new BusinessSearchPage(results, start == 0 ? "2" : null));
     }
@@ -37,6 +43,9 @@ public sealed class GooglePlacesSearchService(HttpClient client, Func<string?> g
 {
     public string ProviderId => "google-places";
     public string DisplayName => "Google Places (devre dışı)";
+    public string Attribution => "Google Maps";
+    public bool CanExport => false;
+    public Task<bool> TestConnectionAsync(CancellationToken cancellationToken) => Task.FromResult(false);
     public async Task<BusinessSearchPage> SearchAsync(BusinessSearchQuery query, CancellationToken cancellationToken)
     {
         var key = getKey();
@@ -55,7 +64,7 @@ public sealed class GooglePlacesSearchService(HttpClient client, Func<string?> g
         {
             PlaceId = place.Id ?? "", Name = place.DisplayName?.Text ?? "", Address = place.FormattedAddress ?? "",
             Phone = place.NationalPhoneNumber, Website = place.WebsiteUri, Rating = place.Rating,
-            ReviewCount = place.UserRatingCount
+            ReviewCount = place.UserRatingCount, SourceId = ProviderId, SourceName = DisplayName
         }).Where(x => x.PlaceId.Length > 0 && (!query.WithoutWebsite || string.IsNullOrWhiteSpace(x.Website))).ToArray();
         return new BusinessSearchPage(items, payload?.NextPageToken);
     }

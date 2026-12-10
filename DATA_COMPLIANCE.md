@@ -1,3 +1,5 @@
 # Veri ve lisans uyumluluğu
 
 Google Places lisans şartlarının güncel metni bu geliştirme ortamında çevrimiçi doğrulanamadı. Bu nedenle Google verisi alınmaz ve satışa yönelik veri dışa aktarımı sunulmaz. Google sağlayıcısı ancak kullanım amacı, alan saklama süresi, atıf ve dışa aktarma şartlarının resmi belgeler üzerinden hukuk ve ürün incelemesinden sonra devreye alınmalıdır. OSM veya başka veri sağlayıcıları için ayrı lisans incelemesi gerekir.
+
+OpenStreetMap verileri ODbL koşulları ve © OpenStreetMap katkıda bulunanlar atfıyla gösterilir. Büyük ölçekli sorgular için herkese açık Overpass örneğinin kullanım kurallarına uyulmalı veya izinli bir örnek kullanılmalıdır. Google Places canlı sağlayıcısı lisans incelemesi tamamlanana kadar arayüzde seçilemez ve verileri dışa aktarılamaz. Web kaynakları yalnızca açıkça incelenip yapılandırıldığında etkinleştirilir; varsayılan izinli kaynak listesi boştur. Kaynak bazlı `CanExport` ve `Attribution` bilgileri sağlayıcı sözleşmesinde taşınır. Bu sürümde dışa aktarma arayüzü bulunmaz.
