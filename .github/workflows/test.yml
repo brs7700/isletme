@@ -27,3 +27,14 @@ jobs:
             }
             exit $result
           }
+      - name: Check public Overpass availability
+        shell: pwsh
+        run: |
+          foreach ($hostName in @('overpass-api.de', 'overpass.kumi.systems', 'overpass.private.coffee')) {
+            try {
+              $response = Invoke-WebRequest "https://$hostName/api/status" -TimeoutSec 12
+              Write-Output "::notice title=Overpass $hostName::HTTP $($response.StatusCode)"
+            } catch {
+              Write-Output "::warning title=Overpass $hostName::Connection unavailable"
+            }
+          }
