@@ -1,0 +1,40 @@
+name: Windows release
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Restore
+        run: dotnet restore src/IsletmeBulucuPro/IsletmeBulucuPro.csproj
+      - name: Build and publish portable
+        run: dotnet publish src/IsletmeBulucuPro/IsletmeBulucuPro.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o artifacts/portable
+      - name: Package installer
+        shell: pwsh
+        run: |
+          choco install innosetup --no-progress -y
+          $version = if ($env:GITHUB_REF -match '^refs/tags/v(.+)$') { $Matches[1] } else { '1.0.0' }
+          iscc /DAppVersion=$version installer/IsletmeBulucuPro.iss
+          Copy-Item artifacts/portable/IsletmeBulucuPro.exe artifacts/IsletmeBulucuPro-Portable-win-x64.exe
+          Get-FileHash artifacts/IsletmeBulucuPro-Portable-win-x64.exe -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  IsletmeBulucuPro-Portable-win-x64.exe" } | Set-Content artifacts/SHA256SUMS.txt
+          Get-FileHash artifacts/IsletmeBulucuPro-Setup-win-x64.exe -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  IsletmeBulucuPro-Setup-win-x64.exe" } | Add-Content artifacts/SHA256SUMS.txt
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            artifacts/IsletmeBulucuPro-Portable-win-x64.exe
+            artifacts/IsletmeBulucuPro-Setup-win-x64.exe
+            artifacts/SHA256SUMS.txt

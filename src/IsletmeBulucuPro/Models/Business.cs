@@ -1,0 +1,26 @@
+namespace IsletmeBulucuPro.Models;
+
+public sealed class Business
+{
+    public int Id { get; set; }
+    public string PlaceId { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string Category { get; set; } = "";
+    public string Address { get; set; } = "";
+    public string? Phone { get; set; }
+    public string? Website { get; set; }
+    public double? Rating { get; set; }
+    public int? ReviewCount { get; set; }
+    public bool IsDemo { get; set; }
+    public DateTime AddedUtc { get; set; } = DateTime.UtcNow;
+}
+
+public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
+{
+    public DbSet<Business> Businesses => Set<Business>();
+    protected override void OnModelCreating(Microsoft.EntityFrameworkCore.ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<Business>().HasIndex(x => x.PlaceId).IsUnique();
+        modelBuilder.Entity<Business>().Property(x => x.Name).HasMaxLength(300);
+    }
+}

@@ -1,0 +1,36 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using IsletmeBulucuPro.Models;
+using IsletmeBulucuPro.Services;
+using IsletmeBulucuPro.ViewModels;
+using IsletmeBulucuPro.Views;
+
+namespace IsletmeBulucuPro;
+
+public partial class App : System.Windows.Application
+{
+    private IHost? _host;
+    private async void OnStartup(object sender, StartupEventArgs e)
+    {
+        var dataDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "IsletmeBulucuPro");
+        Directory.CreateDirectory(dataDirectory);
+        _host = Host.CreateDefaultBuilder().ConfigureServices(services =>
+        {
+            services.AddDbContext<AppDbContext>(options => options.UseSqlite($"Data Source={Path.Combine(dataDirectory, "isletme.db")}"));
+            services.AddSingleton<IBusinessSearchService, DemoBusinessSearchService>();
+            services.AddTransient<MainViewModel>();
+            services.AddTransient<MainWindow>();
+        }).Build();
+        await _host.StartAsync();
+        using var scope = _host.Services.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.EnsureCreatedAsync();
+        var window = _host.Services.GetRequiredService<MainWindow>();
+        window.DataContext = _host.Services.GetRequiredService<MainViewModel>();
+        window.Show();
+    }
+    private async void OnExit(object sender, ExitEventArgs e)
+    {
+        if (_host is not null) { await _host.StopAsync(); _host.Dispose(); }
+    }
+}
