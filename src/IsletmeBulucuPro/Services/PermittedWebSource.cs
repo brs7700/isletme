@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using AngleSharp.Html.Parser;
 using IsletmeBulucuPro.Models;
 
 namespace IsletmeBulucuPro.Services;
@@ -47,13 +48,14 @@ public sealed class PermittedWebSource(HttpClient client, WebSourcePolicy policy
             using var response = await client.GetAsync(policy.SearchEndpoint, cancellationToken);
             response.EnsureSuccessStatusCode();
             var html = await response.Content.ReadAsStringAsync(cancellationToken);
-            var matches = Regex.Matches(html, @"<script[^>]*type=['""']application/ld\+json['""'][^>]*>(.*?)</script>", RegexOptions.IgnoreCase | RegexOptions.Singleline, TimeSpan.FromSeconds(1));
+            var htmlDocument = new HtmlParser().ParseDocument(html);
+            var scripts = htmlDocument.QuerySelectorAll("script[type='application/ld+json']");
             var businesses = new List<Business>();
-            foreach (Match match in matches)
+            foreach (var script in scripts)
             {
                 try
                 {
-                    using var document = JsonDocument.Parse(match.Groups[1].Value);
+                    using var document = JsonDocument.Parse(script.TextContent);
                     if (document.RootElement.ValueKind != JsonValueKind.Object) continue;
                     var root = document.RootElement;
                     if (!root.TryGetProperty("name", out var name) || name.ValueKind != JsonValueKind.String) continue;
