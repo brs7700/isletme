@@ -16,7 +16,9 @@ public sealed class OverpassSearchService(HttpClient client, IReadOnlyList<Uri>?
     [
         new Uri("https://overpass-api.de/api/"),
         new Uri("https://overpass.kumi.systems/api/"),
-        new Uri("https://overpass.private.coffee/api/")
+        new Uri("https://overpass.private.coffee/api/"),
+        new Uri("https://overpass.osm.ch/api/"),
+        new Uri("https://overpass.nchc.org.tw/api/")
     ];
     private readonly TimeSpan _requestTimeout = requestTimeout ?? TimeSpan.FromSeconds(45);
     private readonly TimeSpan _retryDelay = retryDelay ?? TimeSpan.FromSeconds(1);
@@ -92,16 +94,24 @@ public sealed class OverpassSearchService(HttpClient client, IReadOnlyList<Uri>?
 
     private async Task<HttpResponseMessage> SendWithFallbackAsync(string query, CancellationToken cancellationToken)
     {
+        using var totalTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        totalTimeout.CancelAfter(TimeSpan.FromSeconds(90));
         Exception? lastError = null;
         foreach (var endpoint in _endpoints)
         {
             for (var attempt = 0; attempt < 2; attempt++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                if (totalTimeout.IsCancellationRequested) throw new TimeoutException("Overpass toplam zaman sınırı aşıldı.");
                 var delay = _lastRequest.Add(_rateInterval) - DateTimeOffset.UtcNow;
-                if (delay > TimeSpan.Zero) await Task.Delay(delay, cancellationToken);
+                if (delay > TimeSpan.Zero)
+                {
+                    try { await Task.Delay(delay, totalTimeout.Token); }
+                    catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+                    { throw new TimeoutException("Overpass toplam zaman sınırı aşıldı."); }
+                }
                 _lastRequest = DateTimeOffset.UtcNow;
-                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(totalTimeout.Token);
                 timeout.CancelAfter(_requestTimeout);
                 using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(endpoint, "interpreter"))
                 {
@@ -119,6 +129,7 @@ public sealed class OverpassSearchService(HttpClient client, IReadOnlyList<Uri>?
                 }
                 catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
                 {
+                    if (totalTimeout.IsCancellationRequested) throw new TimeoutException("Overpass toplam zaman sınırı aşıldı.");
                     lastError = new TimeoutException("Overpass isteği zaman aşımına uğradı.");
                 }
                 catch (HttpRequestException error)
@@ -126,7 +137,12 @@ public sealed class OverpassSearchService(HttpClient client, IReadOnlyList<Uri>?
                     lastError = error;
                     if (error.Message.StartsWith("Overpass yanıtı:", StringComparison.Ordinal)) throw;
                 }
-                if (attempt == 0) await Task.Delay(_retryDelay, cancellationToken);
+                if (attempt == 0)
+                {
+                    try { await Task.Delay(_retryDelay, totalTimeout.Token); }
+                    catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+                    { throw new TimeoutException("Overpass toplam zaman sınırı aşıldı."); }
+                }
             }
         }
         throw lastError ?? new HttpRequestException("Overpass sunucularına erişilemiyor.");

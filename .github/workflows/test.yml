@@ -30,11 +30,12 @@ jobs:
       - name: Check public Overpass availability
         shell: pwsh
         run: |
-          foreach ($hostName in @('overpass-api.de', 'overpass.kumi.systems', 'overpass.private.coffee')) {
+          foreach ($hostName in @('overpass-api.de', 'overpass.kumi.systems', 'overpass.private.coffee', 'overpass.osm.ch', 'overpass.nchc.org.tw')) {
             try {
               $response = Invoke-WebRequest "https://$hostName/api/status" -TimeoutSec 12
               Write-Output "::notice title=Overpass $hostName::HTTP $($response.StatusCode)"
             } catch {
-              Write-Output "::warning title=Overpass $hostName::Connection unavailable"
+              $status = if ($_.Exception.Response) { [int]$_.Exception.Response.StatusCode } else { 'network-error' }
+              Write-Output "::warning title=Overpass $hostName::$status $($_.Exception.GetType().Name)"
             }
           }
