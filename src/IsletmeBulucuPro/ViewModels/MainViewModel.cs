@@ -10,24 +10,41 @@ namespace IsletmeBulucuPro.ViewModels;
 public sealed class MainViewModel(IBusinessSearchService searchService) : INotifyPropertyChanged
 {
     private string _query = "";
+    private string _city = "İstanbul";
+    private string _district = "";
+    private string _sector = "";
+    private string _apiKey = "";
+    private bool _withoutWebsite;
+    private string? _nextPageToken;
+    private readonly HashSet<string> _seen = [];
     private string _status = "Hazır · Demo sağlayıcı etkin";
     private CancellationTokenSource? _searchCancellation;
+    private readonly ApiKeyVault _vault = new(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "IsletmeBulucuPro", "places.key"));
     public ObservableCollection<Business> Results { get; } = [];
     public string Query { get => _query; set { _query = value; OnPropertyChanged(); } }
+    public string City { get => _city; set { _city = value; OnPropertyChanged(); } }
+    public string District { get => _district; set { _district = value; OnPropertyChanged(); } }
+    public string Sector { get => _sector; set { _sector = value; OnPropertyChanged(); } }
+    public string ApiKey { get => _apiKey; set { _apiKey = value; OnPropertyChanged(); } }
+    public bool WithoutWebsite { get => _withoutWebsite; set { _withoutWebsite = value; OnPropertyChanged(); } }
+    public ICommand SaveKeyCommand => new RelayCommand(() => { try { _vault.Save(ApiKey); ApiKey = ""; Status = "API anahtarı Windows kasasında saklandı; canlı arama lisans doğrulamasına kadar kapalı."; } catch (Exception) { Status = "Anahtar saklanamadı."; } });
+    public ICommand NextPageCommand => new AsyncCommand(() => SearchAsync(true));
     public string Status { get => _status; private set { _status = value; OnPropertyChanged(); } }
-    public ICommand SearchCommand => new AsyncCommand(SearchAsync);
+    public ICommand SearchCommand => new AsyncCommand(() => SearchAsync());
     public ICommand CancelCommand => new RelayCommand(() => _searchCancellation?.Cancel());
-    private async Task SearchAsync()
+    private async Task SearchAsync(bool nextPage = false)
     {
         _searchCancellation?.Cancel();
         _searchCancellation?.Dispose();
         _searchCancellation = new CancellationTokenSource();
         try
         {
+            if (!nextPage) { Results.Clear(); _seen.Clear(); _nextPageToken = null; }
+            if (nextPage && _nextPageToken is null) { Status = "Başka sayfa yok."; return; }
             Status = "Aranıyor…";
-            var found = await searchService.SearchAsync(new BusinessSearchQuery(Query), _searchCancellation.Token);
-            Results.Clear();
-            foreach (var business in found) Results.Add(business);
+            var page = await searchService.SearchAsync(new BusinessSearchQuery(City, District, Sector, Query, WithoutWebsite, _nextPageToken), _searchCancellation.Token);
+            foreach (var business in page.Businesses) if (_seen.Add(business.PlaceId)) Results.Add(business);
+            _nextPageToken = page.NextPageToken;
             Status = $"{Results.Count} sonuç · Örnek veriler";
         }
         catch (OperationCanceledException) { Status = "Arama iptal edildi"; }

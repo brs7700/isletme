@@ -18,6 +18,8 @@ jobs:
           dotnet-version: 10.0.x
       - name: Restore
         run: dotnet restore src/IsletmeBulucuPro/IsletmeBulucuPro.csproj
+      - name: Test
+        run: dotnet test tests/IsletmeBulucuPro.Tests/IsletmeBulucuPro.Tests.csproj -c Release
       - name: Build and publish portable
         run: dotnet publish src/IsletmeBulucuPro/IsletmeBulucuPro.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o artifacts/portable
       - name: Package installer
