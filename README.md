@@ -1,15 +1,18 @@
 # İşletme Bulucu Pro
 
-Windows 10/11 için .NET 10 ve WPF ile geliştirilen Türkçe masaüstü uygulaması.
+Windows 10/11 için .NET 10 ve WPF ile geliştirilmiş Türkçe işletme araştırma uygulaması.
 
-## Durum
+## v0.2.0-preview kapsamı
 
-İlk geliştirme aşamasıdır. Şu an işletme arama ekranı, bağımlılık enjeksiyonu, SQLite başlangıç şeması ve açıkça etiketlenmiş örnek arama sağlayıcısı bulunur. Gerçek Places entegrasyonu, güvenli API anahtarı saklama, CRM, teklifler, harita, analiz, kota koruması ve raporlar henüz uygulanmamıştır. Örnek sonuçlar gerçek işletme verisi değildir.
+- Örnek arama ve OpenStreetMap Overpass üzerinden anlık işletme araması
+- İl, ilçe, sektör ve anahtar kelime alanları; sayfalama ve sonuç filtreleri
+- Ayrı SQLite CRM veritabanında müşteri ekleme, düzenleme, silme, görüşme geçmişi ve hatırlatma tarihi
+- Müşteri listesi için filtreli CSV ve Excel dışa aktarma
+- CRM kaydına bağlı temel web sitesi analizi
+- Windows DPAPI ile Google API anahtarı saklama
+
+Google Places canlı araması lisans doğrulamasına kadar kapalıdır. Demo sonuçları gerçek işletme verisi değildir. CRM'e demo ve Google Places sonuçları aktarılamaz.
 
 ## Geliştirme
 
-Visual Studio 2026 veya .NET 10 SDK ve Windows Desktop workload ile `dotnet run --project src/IsletmeBulucuPro` çalıştırın. Testler `dotnet test tests/IsletmeBulucuPro.Tests` ile çalıştırılır. Veritabanı `%LocalAppData%/IsletmeBulucuPro/isletme.db` konumunda oluşturulur. Bu başlangıç sürümü EnsureCreated kullanır. Şema değişiklikleri için EF migration sistemi tamamlanmalıdır.
-
-## Yayın
-
-GitHub Actions yalnızca manuel tetikleme veya `v*` etiketiyle Windows runner üzerinde çalışır. Yayın paketlerinin oluşturulması CI doğrulamasına bağlıdır.
+Windows üzerinde .NET 10 SDK ile `dotnet test tests/IsletmeBulucuPro.Tests/IsletmeBulucuPro.Tests.csproj -c Release` ve `dotnet run --project src/IsletmeBulucuPro` komutlarını kullanın. Veriler `%LocalAppData%/IsletmeBulucuPro` altında tutulur. Eski `isletme.db` dosyası ile yeni `crm.db` dosyası ayrıdır.

@@ -1,9 +1,12 @@
 # Değişiklik günlüğü
 
-## 1.0.0 (hazırlık)
+## v0.2.0-preview
 
-- WPF başlangıç arayüzü ve SQLite/DI altyapısı eklendi.
-- Gerçek veri olmadığı açıkça işaretlenen demo arama sağlayıcısı eklendi.
-- Windows release workflow taslağı eklendi.
+- OpenStreetMap sağlayıcısı, kaynak atfı ve lisans kontrollü CRM aktarımı
+- Ayrı SQLite CRM, görüşme geçmişi ve hatırlatma alanı
+- Filtreli CSV/XLSX dışa aktarma ve temel web analizi
+- Windows üzerinde pencere oluşturma, kota, API hata, kalıcılık ve dışa aktarma testleri
 
-Bu etiket kararlı, tüm özellikleri tamamlanmış bir ürün anlamına gelmez.
+## v0.1.0-preview
+
+- WPF başlangıç arayüzü, SQLite/DI altyapısı ve demo arama sağlayıcısı
