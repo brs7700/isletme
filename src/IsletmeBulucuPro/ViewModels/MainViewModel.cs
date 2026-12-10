@@ -11,11 +11,15 @@ namespace IsletmeBulucuPro.ViewModels;
 public sealed class MainViewModel(IBusinessSearchService searchService) : INotifyPropertyChanged
 {
     private string _query = "";
-    private string _city = "İstanbul";
+    private string _city = "İSTANBUL";
     private string _district = "";
     private string _sector = "";
     private string _apiKey = "";
     private bool _withoutWebsite;
+    private bool _withPhone;
+    private bool _withWebsite;
+    private bool _showSettings;
+    private string _connectionStatus = "Demo sağlayıcı · canlı API kapalı";
     private string? _nextPageToken;
     private readonly HashSet<string> _seen = [];
     private string _status = "Hazır · Demo sağlayıcı etkin";
@@ -23,11 +27,23 @@ public sealed class MainViewModel(IBusinessSearchService searchService) : INotif
     private readonly ApiKeyVault _vault = new(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "IsletmeBulucuPro", "places.key"));
     public ObservableCollection<Business> Results { get; } = [];
     public string Query { get => _query; set { _query = value; OnPropertyChanged(); } }
-    public string City { get => _city; set { _city = value; OnPropertyChanged(); } }
+    public IReadOnlyList<string> Cities => TurkeyRegions.Cities;
+    public IReadOnlyList<string> Districts => TurkeyRegions.Districts(City);
+    public string City { get => _city; set { _city = value; District = ""; OnPropertyChanged(); OnPropertyChanged(nameof(Districts)); } }
     public string District { get => _district; set { _district = value; OnPropertyChanged(); } }
     public string Sector { get => _sector; set { _sector = value; OnPropertyChanged(); } }
     public string ApiKey { get => _apiKey; set { _apiKey = value; OnPropertyChanged(); } }
+    public bool ShowSettings { get => _showSettings; set { _showSettings = value; OnPropertyChanged(); OnPropertyChanged(nameof(ShowSearch)); } }
+    public bool ShowSearch => !ShowSettings;
+    public string ConnectionStatus => _connectionStatus;
+    public string QuotaStatus => "Günlük 0/30 · Aylık 0/900 (demo)";
+    public int ResultCount => Results.Count;
+    public bool HasNextPage => _nextPageToken is not null;
+    public bool WithPhone { get => _withPhone; set { _withPhone = value; OnPropertyChanged(); } }
+    public bool WithWebsite { get => _withWebsite; set { _withWebsite = value; OnPropertyChanged(); } }
     public bool WithoutWebsite { get => _withoutWebsite; set { _withoutWebsite = value; OnPropertyChanged(); } }
+    public ICommand ShowSearchCommand => new RelayCommand(() => ShowSettings = false);
+    public ICommand ShowSettingsCommand => new RelayCommand(() => ShowSettings = true);
     public ICommand SaveKeyCommand => new RelayCommand(() => { try { _vault.Save(ApiKey); ApiKey = ""; Status = "API anahtarı Windows kasasında saklandı; canlı arama lisans doğrulamasına kadar kapalı."; } catch (Exception) { Status = "Anahtar saklanamadı."; } });
     public ICommand NextPageCommand => new AsyncCommand(() => SearchAsync(true));
     public string Status { get => _status; private set { _status = value; OnPropertyChanged(); } }
@@ -40,12 +56,14 @@ public sealed class MainViewModel(IBusinessSearchService searchService) : INotif
         _searchCancellation = new CancellationTokenSource();
         try
         {
-            if (!nextPage) { Results.Clear(); _seen.Clear(); _nextPageToken = null; }
+            if (!nextPage) { Results.Clear(); _seen.Clear(); _nextPageToken = null; OnPropertyChanged(nameof(ResultCount)); OnPropertyChanged(nameof(HasNextPage)); }
             if (nextPage && _nextPageToken is null) { Status = "Başka sayfa yok."; return; }
             Status = "Aranıyor…";
             var page = await searchService.SearchAsync(new BusinessSearchQuery(City, District, Sector, Query, WithoutWebsite, _nextPageToken), _searchCancellation.Token);
-            foreach (var business in page.Businesses) if (_seen.Add(business.PlaceId)) Results.Add(business);
+            foreach (var business in page.Businesses) if ((!WithPhone || !string.IsNullOrWhiteSpace(business.Phone)) && (!WithWebsite || !string.IsNullOrWhiteSpace(business.Website)) && _seen.Add(business.PlaceId)) Results.Add(business);
             _nextPageToken = page.NextPageToken;
+            OnPropertyChanged(nameof(ResultCount));
+            OnPropertyChanged(nameof(HasNextPage));
             Status = $"{Results.Count} sonuç · Örnek veriler";
         }
         catch (OperationCanceledException) { Status = "Arama iptal edildi"; }

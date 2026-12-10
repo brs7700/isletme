@@ -9,11 +9,15 @@ public sealed record BusinessSearchQuery(string City, string District, string Se
 public sealed record BusinessSearchPage(IReadOnlyList<Business> Businesses, string? NextPageToken);
 public interface IBusinessSearchService
 {
+    string ProviderId { get; }
+    string DisplayName { get; }
     Task<BusinessSearchPage> SearchAsync(BusinessSearchQuery query, CancellationToken cancellationToken);
 }
 
 public sealed class DemoBusinessSearchService : IBusinessSearchService
 {
+    public string ProviderId => "demo";
+    public string DisplayName => "Örnek veri";
     public Task<BusinessSearchPage> SearchAsync(BusinessSearchQuery query, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -31,6 +35,8 @@ public sealed class DemoBusinessSearchService : IBusinessSearchService
 // Activation requires an explicit product/legal review of current Google Maps Platform terms.
 public sealed class GooglePlacesSearchService(HttpClient client, Func<string?> getKey, RequestQuota quota) : IBusinessSearchService
 {
+    public string ProviderId => "google-places";
+    public string DisplayName => "Google Places (devre dışı)";
     public async Task<BusinessSearchPage> SearchAsync(BusinessSearchQuery query, CancellationToken cancellationToken)
     {
         var key = getKey();

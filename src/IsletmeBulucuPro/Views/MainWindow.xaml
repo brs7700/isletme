@@ -24,6 +24,13 @@
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Cursor" Value="Hand"/>
         </Style>
+        <Style TargetType="ComboBox">
+            <Setter Property="Height" Value="40"/>
+            <Setter Property="Padding" Value="10,7"/>
+            <Setter Property="Background" Value="#24364D"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="BorderBrush" Value="#5B708A"/>
+        </Style>
         <Style TargetType="CheckBox">
             <Setter Property="Foreground" Value="#EDF3FA"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
@@ -47,13 +54,14 @@
             <StackPanel>
                 <TextBlock Text="İŞLETME BULUCU" Foreground="#71D5C2" FontSize="13" FontWeight="Bold"/>
                 <TextBlock Text="PRO" FontSize="30" FontWeight="SemiBold" Margin="0,2,0,36"/>
-                <Border Background="#21435A" CornerRadius="7" Padding="13,12">
-                    <TextBlock Text="İşletme Bulucu" FontWeight="SemiBold"/>
-                </Border>
+                <Button Content="⌕  İşletme Bulucu" Command="{Binding ShowSearchCommand}" HorizontalContentAlignment="Left" Background="#21435A"/>
+                <Button Content="⚙  Ayarlar" Command="{Binding ShowSettingsCommand}" HorizontalContentAlignment="Left" Margin="0,8,0,0"/>
+                <TextBlock Text="Sonraki aşama: CRM, teklifler, raporlar ve harita" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="3,30,0,0"/>
                 <TextBlock Text="Demo modu · Google araması kapalı" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="3,28,0,0"/>
             </StackPanel>
         </Border>
         <Grid Grid.Column="1" Margin="32,28">
+            <Grid.Style><Style TargetType="Grid"><Setter Property="Visibility" Value="Visible"/><Style.Triggers><DataTrigger Binding="{Binding ShowSearch}" Value="False"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></Grid.Style>
             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
             <StackPanel>
                 <TextBlock Text="İşletme Bulucu" FontSize="30" FontWeight="SemiBold"/>
@@ -64,13 +72,17 @@
                     <Grid>
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="170"/><ColumnDefinition Width="150"/></Grid.ColumnDefinitions>
                         <StackPanel Margin="0,0,10,0"><TextBlock Text="Anahtar kelime" Margin="0,0,0,7" Foreground="{StaticResource MutedBrush}"/><TextBox Text="{Binding Query, UpdateSourceTrigger=PropertyChanged}"/></StackPanel>
-                        <StackPanel Grid.Column="1" Margin="0,0,10,0"><TextBlock Text="İl" Margin="0,0,0,7" Foreground="{StaticResource MutedBrush}"/><TextBox Text="{Binding City, UpdateSourceTrigger=PropertyChanged}"/></StackPanel>
-                        <StackPanel Grid.Column="2"><TextBlock Text="İlçe" Margin="0,0,0,7" Foreground="{StaticResource MutedBrush}"/><TextBox Text="{Binding District, UpdateSourceTrigger=PropertyChanged}"/></StackPanel>
+                        <StackPanel Grid.Column="1" Margin="0,0,10,0"><TextBlock Text="İl" Margin="0,0,0,7" Foreground="{StaticResource MutedBrush}"/><ComboBox ItemsSource="{Binding Cities}" SelectedItem="{Binding City}"/></StackPanel>
+                        <StackPanel Grid.Column="2"><TextBlock Text="İlçe" Margin="0,0,0,7" Foreground="{StaticResource MutedBrush}"/><ComboBox ItemsSource="{Binding Districts}" SelectedItem="{Binding District}"/></StackPanel>
                     </Grid>
                     <Grid Margin="0,14,0,0">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="220"/><ColumnDefinition Width="*"/><ColumnDefinition Width="95"/><ColumnDefinition Width="95"/></Grid.ColumnDefinitions>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="190"/><ColumnDefinition Width="*"/><ColumnDefinition Width="95"/><ColumnDefinition Width="95"/></Grid.ColumnDefinitions>
                         <StackPanel><TextBlock Text="Sektör" Margin="0,0,0,7" Foreground="{StaticResource MutedBrush}"/><TextBox Text="{Binding Sector, UpdateSourceTrigger=PropertyChanged}"/></StackPanel>
-                        <CheckBox Grid.Column="1" Content="Web sitesi bilgisi olmayanlar" IsChecked="{Binding WithoutWebsite}" Margin="18,18,0,0"/>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="14,18,0,0">
+                            <CheckBox Content="Telefonu olan" IsChecked="{Binding WithPhone}" Margin="0,0,15,0"/>
+                            <CheckBox Content="Web sitesi olan" IsChecked="{Binding WithWebsite}" Margin="0,0,15,0"/>
+                            <CheckBox Content="Web sitesi bilgisi olmayan" IsChecked="{Binding WithoutWebsite}"/>
+                        </StackPanel>
                         <Button Grid.Column="2" Content="Ara" Command="{Binding SearchCommand}" Background="#71D5C2" Foreground="#10202A" FontWeight="Bold" Margin="0,18,8,0"/>
                         <Button Grid.Column="3" Content="Durdur" Command="{Binding CancelCommand}" Margin="0,18,0,0"/>
                     </Grid>
@@ -99,15 +111,28 @@
                 <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                 <TextBlock Text="{Binding Status}" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
-                <Button Grid.Column="1" Content="Sonraki sayfa" Command="{Binding NextPageCommand}"/>
-                <Expander Grid.Row="1" Grid.ColumnSpan="2" Header="API anahtarı ayarları" Foreground="White" Margin="0,14,0,0">
-                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-                        <TextBox Width="320" Text="{Binding ApiKey, UpdateSourceTrigger=PropertyChanged}"/>
-                        <Button Content="Anahtarı güvenle kaydet" Command="{Binding SaveKeyCommand}" Margin="10,0,0,0"/>
-                        <TextBlock Text="Canlı arama lisans doğrulamasına kadar kapalı." Foreground="{StaticResource MutedBrush}" Margin="16,0,0,0" VerticalAlignment="Center"/>
-                    </StackPanel>
-                </Expander>
+                <Button Grid.Column="1" Content="Sonraki sayfa" Command="{Binding NextPageCommand}" IsEnabled="{Binding HasNextPage}"/>
+                <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Text="Google Places verileri lisans incelemesi tamamlanana kadar kapalıdır." Foreground="{StaticResource MutedBrush}" Margin="0,12,0,0"/>
             </Grid>
+        </Grid>
+        <Grid Grid.Column="1" Margin="32,28">
+            <Grid.Style><Style TargetType="Grid"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding ShowSettings}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></Grid.Style>
+            <StackPanel>
+                <TextBlock Text="Ayarlar" FontSize="30" FontWeight="SemiBold"/>
+                <TextBlock Text="API bağlantısı ve güvenlik" Foreground="{StaticResource MutedBrush}" Margin="0,6,0,24"/>
+                <Border Background="{StaticResource PanelBrush}" CornerRadius="12" Padding="22" MaxWidth="700" HorizontalAlignment="Left">
+                    <StackPanel>
+                        <TextBlock Text="Google Places API anahtarı" FontSize="17" FontWeight="SemiBold"/>
+                        <TextBlock Text="Anahtar Windows DPAPI ile bu kullanıcı için şifrelenir." Foreground="{StaticResource MutedBrush}" Margin="0,8,0,14"/>
+                        <PasswordBox Width="440" Height="40" HorizontalAlignment="Left" Background="#101B2D" Foreground="White" BorderBrush="#43556E" Padding="10,7" PasswordChanged="OnApiKeyChanged"/>
+                        <Button Content="Anahtarı kaydet" Command="{Binding SaveKeyCommand}" HorizontalAlignment="Left" Margin="0,12,0,24"/>
+                        <TextBlock Text="Bağlantı durumu" FontWeight="SemiBold"/>
+                        <TextBlock Text="{Binding ConnectionStatus}" Foreground="{StaticResource MutedBrush}" Margin="0,6,0,18"/>
+                        <TextBlock Text="Kota kullanımı" FontWeight="SemiBold"/>
+                        <TextBlock Text="{Binding QuotaStatus}" Foreground="{StaticResource MutedBrush}" Margin="0,6,0,0"/>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
         </Grid>
     </Grid>
 </Window>
