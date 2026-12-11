@@ -108,6 +108,7 @@ public sealed class MainViewModel(IEnumerable<IBusinessSearchService> providers,
             try
             {
             var page = await SelectedProvider.SearchAsync(new BusinessSearchQuery(City, District, Sector, Query, WithoutWebsite, _nextPageToken), cancellation.Token);
+            var countBefore = Results.Count;
             foreach (var business in page.Businesses)
             {
                 if (WithPhone && string.IsNullOrWhiteSpace(business.Phone)) continue;
@@ -119,8 +120,11 @@ public sealed class MainViewModel(IEnumerable<IBusinessSearchService> providers,
             _nextPageToken = page.NextPageToken;
             OnPropertyChanged(nameof(ResultCount));
             OnPropertyChanged(nameof(HasNextPage));
-            Status = Results.Count == 0 ? "Sonuç bulunamadı. Bölge veya sektör filtresini değiştirin." :
-                $"{Results.Count} sonuç · {SelectedProvider.DisplayName}";
+            Status = scraper is not null
+                ? $"Ham {scraper.RawResultCount} · Elenen {Math.Max(0, scraper.RawResultCount - (Results.Count - countBefore))} · Tabloda {Results.Count}" +
+                  (Results.Count == 0 ? " · Sonuç bulunamadı" : "")
+                : Results.Count == 0 ? "Sonuç bulunamadı. Bölge veya sektör filtresini değiştirin." :
+                  $"{Results.Count} sonuç · {SelectedProvider.DisplayName}";
             }
             finally { if (scraperProgress is not null && scraper is not null) scraper.ProgressChanged -= scraperProgress; }
         }

@@ -6,6 +6,35 @@ namespace IsletmeBulucuPro.Tests;
 
 public class GoogleMapsScraperImportTests
 {
+    [Fact]
+    public async Task Depth_and_region_filters_keep_relevant_results_with_missing_or_variant_addresses()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".csv");
+        try
+        {
+            await File.WriteAllTextAsync(path, "place_id,title,category,address,website\n" +
+                "1,Salon Yasemin,Hairdresser,\"Tuzla / Istanbul\",\n" +
+                "2,Salon Eksik,Hairdresser,,\n" +
+                "3,Salon Sokak,Hairdresser,İstasyon Caddesi,\n" +
+                "4,Salon Pendik,Hairdresser,\"Pendik, İstanbul\",\n" +
+                "5,Salon Gebze,Hairdresser,\"Gebze, Kocaeli\",\n" +
+                "6,Restoran Ada,Restaurant,\"Tuzla, İstanbul\",\n" +
+                "1,Salon Yasemin,Hairdresser,\"Tuzla / Istanbul\",\n");
+            var provider = new GoogleMapsScraperImportService { ResultsPath = path };
+            Assert.Equal(10, provider.SearchDepth);
+            provider.SearchDepth = 20;
+            Assert.Equal(10, provider.SearchDepth);
+            provider.SearchDepth = 0;
+            Assert.Equal(1, provider.SearchDepth);
+            var page = await provider.SearchAsync(new("İSTANBUL", "TUZLA", "kuaför", "kuaför"), CancellationToken.None);
+            Assert.Equal(3, page.Businesses.Count);
+            Assert.Equal(7, provider.RawResultCount);
+            Assert.Equal(4, provider.SourceRejectedCount);
+            Assert.Contains(page.Businesses, item => item.Name == "Salon Eksik");
+        }
+        finally { File.Delete(path); }
+    }
+
     [Theory]
     [InlineData(".csv", "place_id,title,category,address,website,phone,review_count,review_rating,link\np1,Kuaför Ada,Hairdresser,\"Tuzla, İstanbul\",https://example.org,0216 123,12,4.5,https://maps.google.com/?cid=1\np1,Kuaför Ada,Hairdresser,\"Tuzla, İstanbul\",https://example.org,0216 123,12,4.5,https://maps.google.com/?cid=1\n")]
     [InlineData(".jsonl", "{\"place_id\":\"p1\",\"title\":\"Kuaför Ada\",\"category\":\"Hairdresser\",\"address\":\"Tuzla, İstanbul\",\"web_site\":\"https://example.org\",\"phone\":\"0216 123\",\"review_count\":12,\"review_rating\":4.5,\"link\":\"https://maps.google.com/?cid=1\"}\n")]

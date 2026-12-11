@@ -21,6 +21,11 @@ public sealed class GoogleMapsScraperImportService : IBusinessSearchService
     public bool CanExport => false;
     public string ResultsPath { get; set; } = "";
     public string EnginePath { get; set; } = "";
+    public IReadOnlyList<int> DepthOptions { get; } = Enumerable.Range(1, 10).ToArray();
+    private int _searchDepth = 10;
+    public int SearchDepth { get => _searchDepth; set => _searchDepth = Math.Clamp(value, 1, 10); }
+    public int RawResultCount { get; private set; }
+    public int SourceRejectedCount { get; private set; }
     public event Action<string>? ProgressChanged;
     private const string EngineHash = "6d99f69cb8d38a35cba7addd5b791fd16585d938ffb8f4fe44c1ec79feb3e773";
     public string SuggestedQuery { get; private set; } = "";
@@ -29,6 +34,8 @@ public sealed class GoogleMapsScraperImportService : IBusinessSearchService
 
     public async Task<BusinessSearchPage> SearchAsync(BusinessSearchQuery query, CancellationToken cancellationToken)
     {
+        RawResultCount = 0;
+        SourceRejectedCount = 0;
         SuggestedQuery = string.Join(' ', new[] { query.Keyword, query.Sector, query.District, query.City, "Türkiye" }
             .Where(part => !string.IsNullOrWhiteSpace(part)));
         if (query.PageToken is not null) return new BusinessSearchPage([], null);
@@ -56,10 +63,9 @@ public sealed class GoogleMapsScraperImportService : IBusinessSearchService
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var filtered = results.Where(item =>
             (!query.WithoutWebsite || string.IsNullOrWhiteSpace(item.Website)) &&
-            (string.IsNullOrWhiteSpace(query.City) || item.Address.Contains(query.City, StringComparison.CurrentCultureIgnoreCase)) &&
-            (string.IsNullOrWhiteSpace(query.District) || item.Address.Contains(query.District, StringComparison.CurrentCultureIgnoreCase)) &&
-            (string.IsNullOrWhiteSpace(query.Keyword) || item.Name.Contains(query.Keyword, StringComparison.CurrentCultureIgnoreCase)) &&
+            RegionMatches(item.Address, query) && MatchesSearchTerms(item, query) &&
             seen.Add(item.PlaceId)).ToArray();
+        SourceRejectedCount = RawResultCount - filtered.Length;
         return new BusinessSearchPage(filtered, null);
         }
         finally { if (temporaryDirectory is not null) Directory.Delete(temporaryDirectory, true); }
@@ -92,7 +98,7 @@ public sealed class GoogleMapsScraperImportService : IBusinessSearchService
         var inputPath = Path.Combine(directory, "queries.txt");
         await File.WriteAllTextAsync(inputPath, phrase + Environment.NewLine, token);
         ProgressChanged?.Invoke("Harici motor aranıyor · 0 sonuç");
-        await StartProcessAsync(engine, ["-input", inputPath, "-results", outputPath, "-depth", "1", "-exit-on-inactivity", "3m"], directory, token,
+        await StartProcessAsync(engine, ["-input", inputPath, "-results", outputPath, "-depth", SearchDepth.ToString(CultureInfo.InvariantCulture), "-exit-on-inactivity", "3m"], directory, token,
             runtimeDirectory, progressFile: outputPath);
         if (!File.Exists(outputPath)) throw new InvalidDataException("Harici motor sonuç dosyası üretmedi.");
     }
@@ -220,6 +226,7 @@ public sealed class GoogleMapsScraperImportService : IBusinessSearchService
             token.ThrowIfCancellationRequested();
             var row = parser.ReadFields();
             if (row is null) continue;
+            RawResultCount++;
             string? Get(string key) => indexes.TryGetValue(key, out var index) && index < row.Length ? row[index] : null;
             var item = Map(Get);
             if (item is not null) results.Add(item);
@@ -235,12 +242,65 @@ public sealed class GoogleMapsScraperImportService : IBusinessSearchService
         while (await reader.ReadLineAsync(token) is { } line)
         {
             if (string.IsNullOrWhiteSpace(line)) continue;
+            RawResultCount++;
             using var json = JsonDocument.Parse(line);
             string? Get(string key) => json.RootElement.TryGetProperty(key, out var value) ? value.ToString() : null;
             var item = Map(key => Get(key == "website" ? "web_site" : key));
             if (item is not null) results.Add(item);
         }
         return results;
+    }
+
+    private static bool RegionMatches(string address, BusinessSearchQuery query)
+    {
+        if (string.IsNullOrWhiteSpace(address)) return true;
+        var normalized = Normalize(address);
+        var cityFound = ContainsWords(normalized, query.City);
+        var districtFound = ContainsWords(normalized, query.District);
+        if (!cityFound && TurkeyRegions.Cities.Any(city =>
+            Normalize(city) != Normalize(query.City) && ContainsWords(normalized, city))) return false;
+        var selectedCity = TurkeyRegions.Cities.FirstOrDefault(city => Normalize(city) == Normalize(query.City)) ?? query.City;
+        if (!string.IsNullOrWhiteSpace(query.District) && !districtFound &&
+            TurkeyRegions.Districts(selectedCity).Any(district =>
+                Normalize(district) != Normalize(query.District) && ContainsWords(normalized, district))) return false;
+        return true;
+    }
+
+    private static bool MatchesSearchTerms(Business item, BusinessSearchQuery query)
+    {
+        if (string.IsNullOrWhiteSpace(query.Keyword)) return true;
+        var keyword = Normalize(query.Keyword);
+        if (Normalize(item.Name).Contains(keyword, StringComparison.Ordinal) ||
+            Normalize(item.Category).Contains(keyword, StringComparison.Ordinal) ||
+            Normalize(item.Address).Contains(keyword, StringComparison.Ordinal)) return true;
+        if (string.IsNullOrWhiteSpace(item.Category)) return true;
+        var sector = Normalize(query.Sector);
+        if (sector.Length == 0) return false;
+        var category = Normalize(item.Category);
+        if (category.Contains(sector, StringComparison.Ordinal)) return true;
+        var aliases = sector switch
+        {
+            "kuafor" or "berber" => new[] { "hairdresser", "barber", "beauty salon" },
+            "market" or "bakkal" => new[] { "supermarket", "grocery", "convenience store" },
+            "kafe" => new[] { "cafe", "coffee shop" },
+            "restoran" => new[] { "restaurant" },
+            _ => Array.Empty<string>()
+        };
+        return aliases.Any(alias => category.Contains(alias, StringComparison.Ordinal));
+    }
+
+    private static bool ContainsWords(string normalizedText, string term)
+    {
+        var normalizedTerm = Normalize(term);
+        return normalizedTerm.Length > 0 && $" {normalizedText} ".Contains($" {normalizedTerm} ", StringComparison.Ordinal);
+    }
+
+    private static string Normalize(string value)
+    {
+        var decomposed = value.Replace('ı', 'i').Normalize(NormalizationForm.FormD).ToLowerInvariant();
+        var characters = decomposed.Where(ch => CharUnicodeInfo.GetUnicodeCategory(ch) != UnicodeCategory.NonSpacingMark)
+            .Select(ch => char.IsLetterOrDigit(ch) ? ch : ' ').ToArray();
+        return string.Join(' ', new string(characters).Split(' ', StringSplitOptions.RemoveEmptyEntries));
     }
 
     private Business? Map(Func<string, string?> get)
