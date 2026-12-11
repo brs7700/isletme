@@ -123,6 +123,7 @@ public sealed class MainViewModel(IEnumerable<IBusinessSearchService> providers,
             File.WriteAllText(path, ResultsMapBuilder.BuildHtml(source), new System.Text.UTF8Encoding(false));
             var count = ResultsMapBuilder.CountMappable(source);
             if (EmbeddedMapOpener?.Invoke(path) == true) { Status = $"{count} işletme uygulama içi haritada (internet bağlantısı gerekir)."; return; }
+            File.WriteAllText(path, ResultsMapBuilder.BuildHtml(source, osmTiles: false), new System.Text.UTF8Encoding(false));
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true });
             Status = $"{count} işletme tarayıcıda açıldı (uygulama içi harita kullanılamadı; internet bağlantısı gerekir).";
         }

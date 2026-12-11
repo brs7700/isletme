@@ -21,5 +21,9 @@ public class MapTests
         Assert.DoesNotContain("javascript:alert", html);
         Assert.DoesNotContain("Konumsuz", html);
         Assert.Contains("1 işletme haritada", html);
+        Assert.Contains("tile.openstreetmap.org", html);
+        var fallback = ResultsMapBuilder.BuildHtml(items, osmTiles: false);
+        Assert.Contains("cartocdn.com", fallback);
+        Assert.DoesNotContain("tile.openstreetmap.org", fallback);
     }
 }

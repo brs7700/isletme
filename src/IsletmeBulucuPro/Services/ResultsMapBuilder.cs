@@ -13,7 +13,13 @@ public static class ResultsMapBuilder
     private static bool HasCoordinates(Business b) =>
         b.Latitude is >= -90 and <= 90 && b.Longitude is >= -180 and <= 180;
 
-    public static string BuildHtml(IEnumerable<Business> businesses)
+    public const string OsmTiles = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+    public const string OsmAttribution = "&copy; OpenStreetMap katkıda bulunanlar";
+    // Used only for the plain-browser fallback, where a file:// page cannot send the Referer OSM requires.
+    public const string CartoTiles = "https://{s}.basemaps.cartocdn.com/rasterTiles/voyager/{z}/{x}/{y}{r}.png";
+    public const string CartoAttribution = "&copy; OpenStreetMap katkıda bulunanlar &copy; CARTO";
+
+    public static string BuildHtml(IEnumerable<Business> businesses, bool osmTiles = true)
     {
         var points = businesses.Where(HasCoordinates).Select(b => new
         {
@@ -21,7 +27,8 @@ public static class ResultsMapBuilder
             phone = b.Phone ?? "", website = IsHttp(b.Website) ? b.Website : "", source = b.SourceName
         }).ToArray();
         var json = JsonSerializer.Serialize(points); // default encoder escapes <, >, & and quotes
-        return Template.Replace("/*DATA*/[]", json).Replace("{COUNT}", points.Length.ToString(CultureInfo.InvariantCulture));
+        return Template.Replace("/*DATA*/[]", json).Replace("{COUNT}", points.Length.ToString(CultureInfo.InvariantCulture))
+            .Replace("{TILE_URL}", osmTiles ? OsmTiles : CartoTiles).Replace("{TILE_ATTR}", osmTiles ? OsmAttribution : CartoAttribution);
     }
 
     private static bool IsHttp(string? value) =>
@@ -38,7 +45,7 @@ public static class ResultsMapBuilder
 <script>
 var data = /*DATA*/[];
 var map = L.map('map');
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '&copy; OpenStreetMap katkıda bulunanlar'}).addTo(map);
+L.tileLayer('{TILE_URL}', {maxZoom: 19, subdomains: 'abcd', attribution: '{TILE_ATTR}'}).addTo(map);
 var bounds = [];
 data.forEach(function (d) {
   var box = document.createElement('div');
