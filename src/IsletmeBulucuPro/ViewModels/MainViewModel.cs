@@ -79,6 +79,9 @@ public sealed class MainViewModel(IEnumerable<IBusinessSearchService> providers,
     public ICommand CrmDeleteCommand => new AsyncCommand(Crm.DeleteAsync);
     public ICommand CrmContactCommand => new AsyncCommand(Crm.AddContactAsync);
     public ICommand CrmAnalyzeCommand => new AsyncCommand(Crm.AnalyzeAsync);
+    public ICommand CrmBulkStatusCommand => new AsyncCommand(() => Crm.BulkApplyAsync(true));
+    public ICommand CrmBulkTagCommand => new AsyncCommand(() => Crm.BulkApplyAsync(false));
+    public ICommand CrmImportCommand => new AsyncCommand(Crm.ImportFileAsync);
     public ICommand ExportCsvCommand => new AsyncCommand(() => Crm.ExportAsync(false));
     public ICommand ExportXlsxCommand => new AsyncCommand(() => Crm.ExportAsync(true));
     public ICommand SaveKeyCommand => new RelayCommand(() => { try { _vault.Save(ApiKey); ApiKey = ""; Status = "API anahtarı Windows kasasında saklandı; canlı arama lisans doğrulamasına kadar kapalı."; } catch (Exception) { Status = "Anahtar saklanamadı."; } });

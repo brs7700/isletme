@@ -42,6 +42,51 @@ INSERT INTO ""Customers"" VALUES (1,'Eski Kayıt','','','','','','','Yeni','2026
     }
 
     [Fact]
+    public async Task Bulk_update_and_csv_xlsx_import_round_trip()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".db");
+        var csv = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".csv");
+        var xlsx = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".xlsx");
+        try
+        {
+            var factory = Factory(path);
+            await using (var db = await factory.CreateDbContextAsync()) await db.Database.EnsureCreatedAsync();
+            var crm = new CrmService(factory);
+            var a = await crm.SaveAsync(new Customer { Name = "Alfa", Phone = "02121110011", Tags = "sıcak" });
+            var b = await crm.SaveAsync(new Customer { Name = "Beta", Phone = "02121110012" });
+            Assert.Equal(2, await crm.BulkUpdateAsync([a.Id, b.Id], CustomerStatus.Arandı, "Önemli, SICAK"));
+            var updated = await crm.ListAsync(new CustomerFilter(Status: CustomerStatus.Arandı));
+            Assert.Equal(2, updated.Count);
+            Assert.Equal("sıcak, Önemli", updated.Single(x => x.Id == a.Id).Tags);
+            Assert.Equal(0, await crm.BulkUpdateAsync([], CustomerStatus.Kazanıldı, null));
+
+            var exporter = new CustomerExportService(crm);
+            await exporter.ExportCsvAsync(csv, new CustomerFilter());
+            await exporter.ExportXlsxAsync(xlsx, new CustomerFilter());
+            foreach (var file in new[] { csv, xlsx })
+            {
+                var rows = CustomerImportReader.Read(file);
+                Assert.Equal(2, rows.Count);
+                Assert.Contains(rows, x => x.Name == "Beta");
+                var target = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".db");
+                try
+                {
+                    var f2 = Factory(target);
+                    await using (var db = await f2.CreateDbContextAsync()) await db.Database.EnsureCreatedAsync();
+                    var other = new CrmService(f2);
+                    var first = await other.ImportRowsAsync(rows);
+                    Assert.Equal(2, first.Added);
+                    var second = await other.ImportRowsAsync(rows);
+                    Assert.Equal(2, second.Duplicates);
+                    Assert.Equal(CustomerStatus.Arandı, (await other.ListAsync(new CustomerFilter())).First().Status);
+                }
+                finally { SqliteConnection.ClearAllPools(); File.Delete(target); }
+            }
+        }
+        finally { SqliteConnection.ClearAllPools(); File.Delete(path); File.Delete(csv); File.Delete(xlsx); }
+    }
+
+    [Fact]
     public async Task Summary_counts_overdue_due_today_and_funnel()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".db");

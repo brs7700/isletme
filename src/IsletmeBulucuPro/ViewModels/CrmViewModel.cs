@@ -20,6 +20,8 @@ public sealed class CrmViewModel(CrmService crm, CustomerExportService exporter,
     private DateTime? _filterFrom;
     private DateTime? _filterTo;
     private string _filterTag = "";
+    private CustomerStatus? _bulkStatus;
+    private string _bulkTag = "";
     private WebsiteAudit? _lastAudit;
     public ObservableCollection<Customer> Customers { get; } = [];
     public ObservableCollection<ContactEvent> History { get; } = [];
@@ -47,6 +49,9 @@ public sealed class CrmViewModel(CrmService crm, CustomerExportService exporter,
     public string FilterSector { get => _filterSector; set { _filterSector = value; Changed(); } }
     public string FilterDistrict { get => _filterDistrict; set { _filterDistrict = value; Changed(); } }
     public CustomerStatus? FilterStatus { get => _filterStatus; set { _filterStatus = value; Changed(); } }
+    public IReadOnlyList<int> SelectedIds { get; set; } = [];
+    public CustomerStatus? BulkStatus { get => _bulkStatus; set { _bulkStatus = value; Changed(); } }
+    public string BulkTag { get => _bulkTag; set { _bulkTag = value; Changed(); } }
     public string FilterTag { get => _filterTag; set { _filterTag = value; Changed(); } }
     public DateTime? FilterFrom { get => _filterFrom; set { _filterFrom = value; Changed(); } }
     public DateTime? FilterTo { get => _filterTo; set { _filterTo = value; Changed(); } }
@@ -118,6 +123,33 @@ public sealed class CrmViewModel(CrmService crm, CustomerExportService exporter,
             Message = LastAudit.Summary;
         }
         catch (Exception e) { Message = $"Analiz başarısız: {e.Message}"; }
+    }
+    public async Task BulkApplyAsync(bool status)
+    {
+        if (SelectedIds.Count == 0) { Message = "Önce listeden bir veya daha fazla müşteri seçin."; return; }
+        if (status && BulkStatus is null) { Message = "Uygulanacak durumu seçin."; return; }
+        if (!status && CrmSchema.NormalizeTags(BulkTag).Length == 0) { Message = "Eklenecek etiketi yazın."; return; }
+        try
+        {
+            var count = await crm.BulkUpdateAsync(SelectedIds, status ? BulkStatus : null, status ? null : BulkTag);
+            if (!status) BulkTag = "";
+            await RefreshAsync();
+            Message = $"{count} müşteri güncellendi · " + Message;
+        }
+        catch (Exception e) { Message = $"Toplu işlem başarısız: {e.Message}"; }
+    }
+    public async Task ImportFileAsync()
+    {
+        var dialog = new OpenFileDialog { Filter = "Müşteri dosyası (*.csv;*.xlsx)|*.csv;*.xlsx" };
+        if (dialog.ShowDialog() != true) return;
+        try
+        {
+            var rows = await Task.Run(() => CustomerImportReader.Read(dialog.FileName));
+            var result = await crm.ImportRowsAsync(rows);
+            await RefreshAsync();
+            Message = $"İçe aktarma: {result.Added} eklendi, {result.Duplicates} mükerrer atlandı, {result.Invalid} geçersiz · " + Message;
+        }
+        catch (Exception e) { Message = $"İçe aktarma başarısız: {e.Message}"; }
     }
     public async Task ExportAsync(bool xlsx)
     {

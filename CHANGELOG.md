@@ -2,6 +2,8 @@
 
 ## Yayınlanmamış
 
+- Seçili müşterilere toplu durum ve etiket uygulama
+- CSV/XLSX müşteri içe aktarma (mükerrer ve geçersiz satır raporu)
 - Müşterilere etiket alanı, etiket filtresi ve dışa aktarmada Etiketler sütunu
 - Mevcut crm.db dosyaları veri kaybı olmadan otomatik yükseltilir
 - Müşteri listesi durum çubuğunda geciken/bugünkü hatırlatma sayısı ve satış hunisi özeti

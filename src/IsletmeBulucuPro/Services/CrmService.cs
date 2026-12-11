@@ -7,6 +7,8 @@ public sealed record CustomerFilter(DateTime? FromUtc = null, DateTime? ToUtc = 
 
 public sealed record CrmSummary(int Overdue, int DueToday, IReadOnlyDictionary<CustomerStatus, int> ByStatus);
 
+public sealed record ImportResult(int Added, int Duplicates, int Invalid);
+
 public sealed class CrmService(IDbContextFactory<CrmDbContext> factory)
 {
     public async Task<IReadOnlyList<Customer>> ListAsync(CustomerFilter filter, CancellationToken token = default)
@@ -101,5 +103,35 @@ public sealed class CrmService(IDbContextFactory<CrmDbContext> factory)
         var groups = await db.Customers.AsNoTracking().GroupBy(x => x.Status)
             .Select(g => new { g.Key, Count = g.Count() }).ToListAsync(token);
         return new CrmSummary(overdue, dueToday, groups.ToDictionary(x => x.Key, x => x.Count));
+    }
+
+    public async Task<int> BulkUpdateAsync(IReadOnlyCollection<int> ids, CustomerStatus? status, string? addTags, CancellationToken token = default)
+    {
+        if (ids.Count == 0) return 0;
+        var extra = CrmSchema.NormalizeTags(addTags);
+        if (status is null && extra.Length == 0) return 0;
+        await using var db = await factory.CreateDbContextAsync(token);
+        var customers = await db.Customers.Where(x => ids.Contains(x.Id)).ToListAsync(token);
+        foreach (var customer in customers)
+        {
+            if (status is CustomerStatus value) customer.Status = value;
+            if (extra.Length > 0)
+                customer.Tags = string.Join(", ", CrmSchema.NormalizeTags(customer.Tags).Concat(extra).Distinct(StringComparer.OrdinalIgnoreCase));
+        }
+        await db.SaveChangesAsync(token);
+        return customers.Count;
+    }
+
+    public async Task<ImportResult> ImportRowsAsync(IEnumerable<Customer> rows, CancellationToken token = default)
+    {
+        int added = 0, duplicates = 0, invalid = 0;
+        foreach (var row in rows)
+        {
+            token.ThrowIfCancellationRequested();
+            try { await SaveAsync(row, token); added++; }
+            catch (ArgumentException) { invalid++; }
+            catch (InvalidOperationException) { duplicates++; }
+        }
+        return new ImportResult(added, duplicates, invalid);
     }
 }

@@ -16,6 +16,11 @@ public partial class MainWindow : System.Windows.Window
             UseShellExecute = true
         });
     }
+    private void OnCrmSelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (DataContext is IsletmeBulucuPro.ViewModels.MainViewModel viewModel && sender is System.Windows.Controls.DataGrid grid)
+            viewModel.Crm.SelectedIds = grid.SelectedItems.OfType<IsletmeBulucuPro.Models.Customer>().Select(c => c.Id).ToArray();
+    }
     private void OnKeySaveClicked(object sender, System.Windows.RoutedEventArgs e)
         => Dispatcher.BeginInvoke(() => ApiKeyBox.Clear());
     private void OnApiKeyChanged(object sender, System.Windows.RoutedEventArgs e)
