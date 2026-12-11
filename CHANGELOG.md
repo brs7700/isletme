@@ -2,6 +2,8 @@
 
 ## Yayınlanmamış
 
+- Müşterilere etiket alanı, etiket filtresi ve dışa aktarmada Etiketler sütunu
+- Mevcut crm.db dosyaları veri kaybı olmadan otomatik yükseltilir
 - Müşteri listesi durum çubuğunda geciken/bugünkü hatırlatma sayısı ve satış hunisi özeti
 - Google Maps Scraper sonuçları CRM'e kaydedilebilir ve dışa aktarılabilir
 - Web analizinde IPv4 eşlemeli IPv6 özel adresleri engellendi

@@ -20,6 +20,8 @@ public sealed class Customer
     public string SourceId { get; set; } = "manual";
     public string DuplicateKey { get; set; } = "";
     public bool CanExport { get; set; } = true;
+    // Comma-separated tags, e.g. "sıcak, web sitesi yok".
+    public string Tags { get; set; } = "";
     public List<ContactEvent> ContactHistory { get; set; } = [];
     public List<WebsiteAudit> WebsiteAudits { get; set; } = [];
 }

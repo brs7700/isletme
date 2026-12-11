@@ -3,7 +3,7 @@ using IsletmeBulucuPro.Models;
 
 namespace IsletmeBulucuPro.Services;
 
-public sealed record CustomerFilter(DateTime? FromUtc = null, DateTime? ToUtc = null, string? Sector = null, string? District = null, CustomerStatus? Status = null);
+public sealed record CustomerFilter(DateTime? FromUtc = null, DateTime? ToUtc = null, string? Sector = null, string? District = null, CustomerStatus? Status = null, string? Tag = null);
 
 public sealed record CrmSummary(int Overdue, int DueToday, IReadOnlyDictionary<CustomerStatus, int> ByStatus);
 
@@ -18,7 +18,13 @@ public sealed class CrmService(IDbContextFactory<CrmDbContext> factory)
         if (!string.IsNullOrWhiteSpace(filter.Sector)) query = query.Where(x => x.Sector == filter.Sector);
         if (!string.IsNullOrWhiteSpace(filter.District)) query = query.Where(x => x.District == filter.District);
         if (filter.Status is CustomerStatus status) query = query.Where(x => x.Status == status);
-        return await query.OrderByDescending(x => x.CreatedUtc).ToListAsync(token);
+        var list = await query.OrderByDescending(x => x.CreatedUtc).ToListAsync(token);
+        if (!string.IsNullOrWhiteSpace(filter.Tag))
+        {
+            var wanted = CrmSchema.NormalizeTags(filter.Tag);
+            list = list.Where(x => wanted.All(tag => CrmSchema.NormalizeTags(x.Tags).Contains(tag, StringComparer.OrdinalIgnoreCase))).ToList();
+        }
+        return list;
     }
 
     public async Task<Customer> SaveAsync(Customer customer, CancellationToken token = default)
@@ -26,6 +32,7 @@ public sealed class CrmService(IDbContextFactory<CrmDbContext> factory)
         if (string.IsNullOrWhiteSpace(customer.Name)) throw new ArgumentException("İşletme adı gerekli.");
         if (customer.SourceId == "google-places" || !customer.CanExport)
             throw new InvalidOperationException("Bu kaynaktan kalıcı müşteri kaydına izin verilmiyor.");
+        customer.Tags = string.Join(", ", CrmSchema.NormalizeTags(customer.Tags));
         await using var db = await factory.CreateDbContextAsync(token);
         var phone = new string(customer.Phone.Where(char.IsDigit).ToArray());
         var normalizedName = customer.Name.Trim().ToUpperInvariant();

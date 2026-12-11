@@ -19,6 +19,7 @@ public sealed class CrmViewModel(CrmService crm, CustomerExportService exporter,
     private CustomerStatus? _filterStatus;
     private DateTime? _filterFrom;
     private DateTime? _filterTo;
+    private string _filterTag = "";
     private WebsiteAudit? _lastAudit;
     public ObservableCollection<Customer> Customers { get; } = [];
     public ObservableCollection<ContactEvent> History { get; } = [];
@@ -35,7 +36,7 @@ public sealed class CrmViewModel(CrmService crm, CustomerExportService exporter,
                 Id = value.Id, Name = value.Name, Phone = value.Phone, Sector = value.Sector,
                 District = value.District, Address = value.Address, Website = value.Website, Notes = value.Notes,
                 Status = value.Status, ReminderUtc = value.ReminderUtc, CreatedUtc = value.CreatedUtc,
-                SourceId = value.SourceId, CanExport = value.CanExport
+                SourceId = value.SourceId, CanExport = value.CanExport, Tags = value.Tags
             };
             Changed();
             _ = LoadHistoryAsync();
@@ -46,10 +47,11 @@ public sealed class CrmViewModel(CrmService crm, CustomerExportService exporter,
     public string FilterSector { get => _filterSector; set { _filterSector = value; Changed(); } }
     public string FilterDistrict { get => _filterDistrict; set { _filterDistrict = value; Changed(); } }
     public CustomerStatus? FilterStatus { get => _filterStatus; set { _filterStatus = value; Changed(); } }
+    public string FilterTag { get => _filterTag; set { _filterTag = value; Changed(); } }
     public DateTime? FilterFrom { get => _filterFrom; set { _filterFrom = value; Changed(); } }
     public DateTime? FilterTo { get => _filterTo; set { _filterTo = value; Changed(); } }
     public WebsiteAudit? LastAudit { get => _lastAudit; private set { _lastAudit = value; Changed(); } }
-    private CustomerFilter CurrentFilter => new(FilterFrom, FilterTo, FilterSector, FilterDistrict, FilterStatus);
+    private CustomerFilter CurrentFilter => new(FilterFrom, FilterTo, FilterSector, FilterDistrict, FilterStatus, FilterTag);
 
     public async Task RefreshAsync()
     {

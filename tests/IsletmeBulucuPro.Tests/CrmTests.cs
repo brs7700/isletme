@@ -13,6 +13,35 @@ namespace IsletmeBulucuPro.Tests;
 public class CrmTests
 {
     [Fact]
+    public async Task Tags_filter_and_legacy_database_upgrade_keep_existing_rows()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".db");
+        try
+        {
+            await using (var legacy = new SqliteConnection($"Data Source={path}"))
+            {
+                await legacy.OpenAsync();
+                var create = legacy.CreateCommand();
+                create.CommandText = @"CREATE TABLE ""Customers"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""Name"" TEXT NOT NULL, ""Phone"" TEXT NOT NULL, ""Sector"" TEXT NOT NULL, ""Address"" TEXT NOT NULL, ""District"" TEXT NOT NULL, ""Website"" TEXT NOT NULL, ""Notes"" TEXT NOT NULL, ""Status"" TEXT NOT NULL, ""CreatedUtc"" TEXT NOT NULL, ""ReminderUtc"" TEXT NULL, ""SourceId"" TEXT NOT NULL, ""DuplicateKey"" TEXT NOT NULL, ""CanExport"" INTEGER NOT NULL);
+INSERT INTO ""Customers"" VALUES (1,'Eski Kayıt','','','','','','','Yeni','2026-01-01 00:00:00',NULL,'manual','name:ESKI KAYIT:',1);";
+                await create.ExecuteNonQueryAsync();
+            }
+            var factory = Factory(path);
+            for (var i = 0; i < 2; i++) // upgrade must be idempotent
+                await using (var db = await factory.CreateDbContextAsync()) await CrmSchema.UpgradeAsync(db);
+            var crm = new CrmService(factory);
+            var all = await crm.ListAsync(new CustomerFilter());
+            Assert.Equal("Eski Kayıt", Assert.Single(all).Name);
+            Assert.Equal("", all[0].Tags);
+            await crm.SaveAsync(new Customer { Name = "Yeni", Phone = "02121110009", Tags = "Sıcak, web sitesi yok, sıcak" });
+            Assert.Equal("Sıcak, web sitesi yok", (await crm.ListAsync(new CustomerFilter(Tag: "sıcak")))[0].Tags);
+            Assert.Single(await crm.ListAsync(new CustomerFilter(Tag: "web sitesi yok, sıcak")));
+            Assert.Empty(await crm.ListAsync(new CustomerFilter(Tag: "soğuk")));
+        }
+        finally { SqliteConnection.ClearAllPools(); File.Delete(path); }
+    }
+
+    [Fact]
     public async Task Summary_counts_overdue_due_today_and_funnel()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".db");

@@ -11,7 +11,7 @@ public sealed class CustomerExportService(CrmService crm)
     {
         var customers = await crm.ListAsync(filter, token);
         await using var writer = new StreamWriter(path, false, new UTF8Encoding(true));
-        await writer.WriteLineAsync("İşletme;Telefon;Sektör;İlçe;Adres;Web sitesi;Durum;Notlar;Kayıt tarihi;Kaynak");
+        await writer.WriteLineAsync("İşletme;Telefon;Sektör;İlçe;Adres;Web sitesi;Durum;Notlar;Kayıt tarihi;Kaynak;Etiketler");
         foreach (var customer in customers.Where(x => x.CanExport && x.SourceId != "google-places"))
         {
             token.ThrowIfCancellationRequested();
@@ -26,7 +26,7 @@ public sealed class CustomerExportService(CrmService crm)
         var customers = await crm.ListAsync(filter, token);
         using var workbook = new XLWorkbook();
         var sheet = workbook.Worksheets.Add("Müşteriler");
-        var headers = new[] { "İşletme", "Telefon", "Sektör", "İlçe", "Adres", "Web sitesi", "Durum", "Notlar", "Kayıt tarihi", "Kaynak" };
+        var headers = new[] { "İşletme", "Telefon", "Sektör", "İlçe", "Adres", "Web sitesi", "Durum", "Notlar", "Kayıt tarihi", "Kaynak", "Etiketler" };
         for (var column = 0; column < headers.Length; column++) sheet.Cell(1, column + 1).Value = headers[column];
         var row = 2;
         foreach (var customer in customers.Where(x => x.CanExport && x.SourceId != "google-places"))
@@ -44,7 +44,7 @@ public sealed class CustomerExportService(CrmService crm)
 
     private static string[] Values(Customer customer) =>
     [customer.Name, customer.Phone, customer.Sector, customer.District, customer.Address,
-     customer.Website, customer.Status.ToString(), customer.Notes, customer.CreatedUtc.ToString("yyyy-MM-dd"), customer.SourceId];
+     customer.Website, customer.Status.ToString(), customer.Notes, customer.CreatedUtc.ToString("yyyy-MM-dd"), customer.SourceId, customer.Tags];
 
     private static string Csv(string value)
     {

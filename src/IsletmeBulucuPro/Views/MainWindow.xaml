@@ -176,6 +176,7 @@
                         <TextBlock Text="Bitiş" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/><DatePicker SelectedDate="{Binding Crm.FilterTo}" Width="125" Margin="8,0,14,0"/>
                         <TextBox Width="130" Text="{Binding Crm.FilterSector}" ToolTip="Sektör filtresi"/>
                         <TextBox Width="130" Text="{Binding Crm.FilterDistrict}" ToolTip="İlçe filtresi" Margin="8,0"/>
+                        <TextBox Width="110" Text="{Binding Crm.FilterTag}" ToolTip="Etiket filtresi (virgülle birden fazla)" Margin="0,0,8,0"/>
                         <ComboBox Width="135" ItemsSource="{Binding Crm.Statuses}" SelectedItem="{Binding Crm.FilterStatus}" ToolTip="Durum filtresi"/>
                         <Button Content="Filtrele" Command="{Binding CrmRefreshCommand}" Margin="8,0,0,0"/>
                     </StackPanel>
@@ -196,6 +197,7 @@
                             <DataGridTextColumn Header="Sektör" Binding="{Binding Sector}" Width="*"/>
                             <DataGridTextColumn Header="İlçe" Binding="{Binding District}" Width="*"/>
                             <DataGridTextColumn Header="Durum" Binding="{Binding Status}" Width="*"/>
+                            <DataGridTextColumn Header="Etiketler" Binding="{Binding Tags}" Width="*"/>
                         </DataGrid.Columns>
                     </DataGrid>
                 </Border>
@@ -209,6 +211,7 @@
                         <TextBlock Text="Adres"/><TextBox Text="{Binding Crm.Editor.Address}" Margin="0,4,0,9"/>
                         <TextBlock Text="Web sitesi"/><TextBox Text="{Binding Crm.Editor.Website}" Margin="0,4,0,9"/>
                         <TextBlock Text="Durum"/><ComboBox ItemsSource="{Binding Crm.Statuses}" SelectedItem="{Binding Crm.Editor.Status}" Margin="0,4,0,9"/>
+                        <TextBlock Text="Etiketler (virgülle)"/><TextBox Text="{Binding Crm.Editor.Tags}" Margin="0,4,0,9"/>
                         <TextBlock Text="Hatırlatma tarihi"/><DatePicker SelectedDate="{Binding Crm.Editor.ReminderUtc}" Margin="0,4,0,9"/>
                         <TextBlock Text="İletişim notları"/><TextBox Text="{Binding Crm.Editor.Notes}" Height="65" TextWrapping="Wrap" AcceptsReturn="True" Margin="0,4,0,9"/>
                         <StackPanel Orientation="Horizontal"><Button Content="Kaydet" Command="{Binding CrmSaveCommand}"/><Button Content="Sil" Command="{Binding CrmDeleteCommand}" Margin="8,0,0,0"/></StackPanel>

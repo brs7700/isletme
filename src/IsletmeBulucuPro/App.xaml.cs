@@ -38,7 +38,7 @@ public partial class App : System.Windows.Application
         using var scope = _host.Services.CreateScope();
         await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.EnsureCreatedAsync();
         await using (var crm = await scope.ServiceProvider.GetRequiredService<IDbContextFactory<CrmDbContext>>().CreateDbContextAsync())
-            await crm.Database.EnsureCreatedAsync();
+            await CrmSchema.UpgradeAsync(crm);
         var window = _host.Services.GetRequiredService<MainWindow>();
         window.DataContext = _host.Services.GetRequiredService<MainViewModel>();
         window.Show();
