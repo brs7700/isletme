@@ -2,7 +2,9 @@ using System.Globalization;
 using System.IO;
 using System.Diagnostics;
 using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using System.Reflection;
+using System.Text;
 using System.Text.Json;
 using Microsoft.VisualBasic.FileIO;
 using IsletmeBulucuPro.Models;
@@ -106,6 +108,7 @@ public sealed class GoogleMapsScraperImportService : IBusinessSearchService
         var start = new ProcessStartInfo(engine) { WorkingDirectory = directory, UseShellExecute = false,
             CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var argument in arguments) start.ArgumentList.Add(argument);
+        if (OperatingSystem.IsWindows()) start.Environment["NODE_EXTRA_CA_CERTS"] = PrepareWindowsCaBundle();
         if (installOnly) start.Environment["PLAYWRIGHT_INSTALL_ONLY"] = "1";
         using var process = new Process { StartInfo = start };
         var blocked = false;
@@ -158,7 +161,33 @@ public sealed class GoogleMapsScraperImportService : IBusinessSearchService
         lock (outputLock) detail = string.Join(" | ", stderr.Count > 0 ? stderr : stdout);
         if (detail.Length > 900) detail = detail[^900..];
         if (blocked) throw new InvalidOperationException($"CAPTCHA veya erişim engeli algılandı; arama durduruldu. {detail}");
+        if (installOnly && detail.Contains("SELF_SIGNED_CERT_IN_CHAIN", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException($"Playwright kurulumu TLS sertifika zincirini doğrulayamadı. Windows güvenilir kök sertifikalarını veya kurumunuzun kök sertifikasını kontrol edin. {detail}");
         if (process.ExitCode != 0) throw new InvalidOperationException($"Harici motor hata kodu {process.ExitCode}: {detail}");
+    }
+
+    private static string PrepareWindowsCaBundle()
+    {
+        var bundle = new StringBuilder();
+        foreach (var location in new[] { StoreLocation.CurrentUser, StoreLocation.LocalMachine })
+        {
+            using var store = new X509Store(StoreName.Root, location);
+            store.Open(OpenFlags.ReadOnly | OpenFlags.OpenExistingOnly);
+            foreach (var certificate in store.Certificates)
+                bundle.AppendLine(certificate.ExportCertificatePem());
+        }
+        var existing = Environment.GetEnvironmentVariable("NODE_EXTRA_CA_CERTS");
+        if (!string.IsNullOrWhiteSpace(existing))
+        {
+            if (!File.Exists(existing)) throw new FileNotFoundException("NODE_EXTRA_CA_CERTS sertifika dosyası bulunamadı.", existing);
+            bundle.AppendLine(File.ReadAllText(existing));
+        }
+        if (bundle.Length == 0) throw new InvalidOperationException("Windows güvenilir kök sertifikaları okunamadı.");
+        var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "IsletmeBulucuPro", "engine", "windows-trust-roots.pem");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, bundle.ToString(), new UTF8Encoding(false));
+        return path;
     }
 
     private List<Business> ReadCsv(string path, CancellationToken token)
