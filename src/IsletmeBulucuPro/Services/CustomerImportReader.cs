@@ -28,7 +28,7 @@ public static class CustomerImportReader
         {
             string Get(string name) => index[name] >= 0 && index[name] < row.Count ? Clean(row[index[name]]) : "";
             var name = Get("İşletme");
-            if (name.Length == 0) continue; // blank rows and the attribution footer line
+            if (name.Length == 0 || IsAttributionFooter(name)) continue;
             result.Add(new Customer
             {
                 Name = name, Phone = Get("Telefon"), Sector = Get("Sektör"), District = Get("İlçe"), Address = Get("Adres"),
@@ -39,6 +39,11 @@ public static class CustomerImportReader
         }
         return result;
     }
+
+    // Exported files end with an attribution line in the first column; it is not a customer.
+    private static bool IsAttributionFooter(string value) =>
+        value.StartsWith("Kaynak atfı:", StringComparison.OrdinalIgnoreCase) ||
+        value.StartsWith("OpenStreetMap verileri ©", StringComparison.OrdinalIgnoreCase);
 
     // Undo the formula-injection guard the exporter adds.
     private static string Clean(string value)
