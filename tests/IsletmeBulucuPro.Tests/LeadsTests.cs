@@ -9,13 +9,13 @@ public class LeadsTests
     [Fact]
     public void Search_targets_keep_valid_extra_districts_only()
     {
-        var targets = SearchTargets.Build("İSTANBUL", "Tuzla", "pendik, Kartal; YOKBOYLEBIRYER, Tuzla");
-        Assert.Equal("Tuzla", targets[0]);
-        Assert.Contains("Pendik", targets);
-        Assert.Contains("Kartal", targets);
+        var targets = SearchTargets.Build("İSTANBUL", "TUZLA", "pendik, Kartal; YOKBOYLEBIRYER, Tuzla");
+        Assert.Equal("TUZLA", targets[0]);
+        Assert.Contains("PENDİK", targets);
+        Assert.Contains("KARTAL", targets);
         Assert.Equal(3, targets.Count);
         Assert.Equal([""], SearchTargets.Build("İSTANBUL", "", ""));
-        Assert.Equal(["Pendik"], SearchTargets.Build("İSTANBUL", "", "Pendik"));
+        Assert.Equal(["PENDİK"], SearchTargets.Build("İSTANBUL", "", "Pendik"));
     }
 
     [Fact]
