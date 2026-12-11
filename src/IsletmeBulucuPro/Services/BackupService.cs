@@ -28,11 +28,11 @@ public sealed class BackupService(string dataDirectory)
                 SqliteConnection.ClearAllPools();
             }
             if (File.Exists(zipPath)) File.Delete(zipPath);
+            var searches = Path.Combine(dataDirectory, Searches);
+            if (!File.Exists(temp) && !File.Exists(searches)) throw new InvalidOperationException("Yedeklenecek veri bulunamadı.");
             using var archive = ZipFile.Open(zipPath, ZipArchiveMode.Create);
             if (File.Exists(temp)) archive.CreateEntryFromFile(temp, Database);
-            var searches = Path.Combine(dataDirectory, Searches);
             if (File.Exists(searches)) archive.CreateEntryFromFile(searches, Searches);
-            if (archive.Entries.Count == 0) throw new InvalidOperationException("Yedeklenecek veri bulunamadı.");
         }
         finally { try { File.Delete(temp); } catch (IOException) { } }
     }
