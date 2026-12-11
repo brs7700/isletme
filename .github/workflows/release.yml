@@ -28,8 +28,32 @@ jobs:
           Invoke-WebRequest $url -OutFile $target
           $actual = (Get-FileHash $target -Algorithm SHA256).Hash.ToLowerInvariant()
           if ($actual -ne '6d99f69cb8d38a35cba7addd5b791fd16585d938ffb8f4fe44c1ec79feb3e773') { throw 'Scraper motoru SHA-256 doğrulaması başarısız.' }
+      - name: Prepare and launch bundled Playwright Chromium
+        shell: pwsh
+        run: |
+          $runtime = Join-Path $PWD 'artifacts/scraper-runtime'
+          $env:PLAYWRIGHT_DRIVER_PATH = Join-Path $runtime 'driver'
+          $env:PLAYWRIGHT_BROWSERS_PATH = Join-Path $runtime 'browsers'
+          $env:PLAYWRIGHT_INSTALL_ONLY = '1'
+          & 'src/IsletmeBulucuPro/Resources/google-maps-scraper.exe'
+          if ($LASTEXITCODE -ne 0) { throw "Playwright kurulumu başarısız: $LASTEXITCODE" }
+          Remove-Item Env:PLAYWRIGHT_INSTALL_ONLY
+          $node = Join-Path $env:PLAYWRIGHT_DRIVER_PATH 'node.exe'
+          $cli = Join-Path $env:PLAYWRIGHT_DRIVER_PATH 'package/cli.js'
+          if (-not (Test-Path $node) -or -not (Test-Path $cli)) { throw 'Playwright driver eksik.' }
+          $env:PLAYWRIGHT_DRIVER_PACKAGE = Join-Path $env:PLAYWRIGHT_DRIVER_PATH 'package'
+          $smoke = 'const {chromium}=require(process.env.PLAYWRIGHT_DRIVER_PACKAGE); (async()=>{const browser=await chromium.launch({headless:true}); const page=await browser.newPage(); await page.goto("data:text/html,<title>ready</title>"); if(await page.title()!=="ready") throw Error("page launch failed"); await browser.close(); console.log("Chromium launched successfully")})().catch(e=>{console.error(e); process.exit(1)})'
+          & $node -e $smoke
+          if ($LASTEXITCODE -ne 0) { throw 'Paketlenecek Chromium başlatılamadı.' }
+          Compress-Archive -Path (Join-Path $runtime 'driver'),(Join-Path $runtime 'browsers') -DestinationPath 'src/IsletmeBulucuPro/Resources/google-maps-scraper-runtime.zip' -CompressionLevel Optimal
       - name: Build and publish portable
         run: dotnet publish src/IsletmeBulucuPro/IsletmeBulucuPro.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o artifacts/portable
+      - name: Launch Chromium from packaged app resource
+        shell: pwsh
+        run: |
+          $env:RUN_BUNDLED_BROWSER_SMOKE = '1'
+          dotnet test tests/IsletmeBulucuPro.Tests/IsletmeBulucuPro.Tests.csproj -c Release --filter 'FullyQualifiedName~BundledScraperRuntimeTests'
+          if ($LASTEXITCODE -ne 0) { throw 'Paketlenmiş Playwright tarayıcısı başlatılamadı.' }
       - name: Package installer
         shell: pwsh
         run: |
@@ -39,6 +63,13 @@ jobs:
           if (-not (Test-Path $compiler)) { throw "Inno Setup compiler missing at $compiler" }
           & $compiler "/DAppVersion=$version" installer/IsletmeBulucuPro.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $installDir = Join-Path $env:RUNNER_TEMP 'isletme-clean-install'
+          $setup = (Resolve-Path 'artifacts/IsletmeBulucuPro-Setup-win-x64.exe').Path
+          $installed = Start-Process -FilePath $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=$installDir" -Wait -PassThru
+          if ($installed.ExitCode -ne 0) { throw "Setup doğrulama kurulumu başarısız: $($installed.ExitCode)" }
+          $portableHash = (Get-FileHash 'artifacts/portable/IsletmeBulucuPro.exe' -Algorithm SHA256).Hash
+          $setupHash = (Get-FileHash (Join-Path $installDir 'IsletmeBulucuPro.exe') -Algorithm SHA256).Hash
+          if ($portableHash -ne $setupHash) { throw 'Setup paketi Portable uygulama kaynağıyla eşleşmiyor.' }
           Copy-Item artifacts/portable/IsletmeBulucuPro.exe artifacts/IsletmeBulucuPro-Portable-win-x64.exe
           Get-FileHash artifacts/IsletmeBulucuPro-Portable-win-x64.exe -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  IsletmeBulucuPro-Portable-win-x64.exe" } | Set-Content artifacts/SHA256SUMS.txt
           Get-FileHash artifacts/IsletmeBulucuPro-Setup-win-x64.exe -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  IsletmeBulucuPro-Setup-win-x64.exe" } | Add-Content artifacts/SHA256SUMS.txt

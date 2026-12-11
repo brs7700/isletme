@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Reflection;
+using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
 using Microsoft.VisualBasic.FileIO;
@@ -86,30 +87,48 @@ public sealed class GoogleMapsScraperImportService : IBusinessSearchService
     private async Task RunEngineAsync(string phrase, string directory, string outputPath, CancellationToken token)
     {
         var engine = ResolveEnginePath() ?? throw new FileNotFoundException("Google Maps Scraper Windows motoru bulunamadı. Motorun windows-amd64.exe dosyasını uygulama yanına koyun.");
+        ProgressChanged?.Invoke("Paketlenmiş tarayıcı hazırlanıyor…");
+        var runtimeDirectory = ResolveRuntimeDirectory();
         var inputPath = Path.Combine(directory, "queries.txt");
         await File.WriteAllTextAsync(inputPath, phrase + Environment.NewLine, token);
-        var marker = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "IsletmeBulucuPro", "engine", "browser-installed-1.30.1");
-        if (!File.Exists(marker))
-        {
-            ProgressChanged?.Invoke("Tarayıcı bileşenleri hazırlanıyor…");
-            await StartProcessAsync(engine, [], directory, token, installOnly: true);
-            Directory.CreateDirectory(Path.GetDirectoryName(marker)!);
-            await File.WriteAllTextAsync(marker, "installed", token);
-        }
         ProgressChanged?.Invoke("Harici motor aranıyor · 0 sonuç");
         await StartProcessAsync(engine, ["-input", inputPath, "-results", outputPath, "-depth", "1", "-exit-on-inactivity", "3m"], directory, token,
-            progressFile: outputPath);
+            runtimeDirectory, progressFile: outputPath);
         if (!File.Exists(outputPath)) throw new InvalidDataException("Harici motor sonuç dosyası üretmedi.");
     }
 
+    private static string ResolveRuntimeDirectory()
+    {
+        var adjacent = Path.Combine(AppContext.BaseDirectory, "scraper-runtime");
+        if (RuntimeReady(adjacent)) return adjacent;
+        var resource = Assembly.GetExecutingAssembly().GetManifestResourceNames()
+            .FirstOrDefault(name => name.EndsWith("google-maps-scraper-runtime.zip", StringComparison.OrdinalIgnoreCase))
+            ?? throw new FileNotFoundException("Paketlenmiş Playwright driver ve Chromium bulunamadı.");
+        var target = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "IsletmeBulucuPro", "scraper-runtime-1.64.1");
+        if (RuntimeReady(target)) return target;
+        Directory.CreateDirectory(target);
+        using var archive = Assembly.GetExecutingAssembly().GetManifestResourceStream(resource)!;
+        ZipFile.ExtractToDirectory(archive, target, overwriteFiles: true);
+        if (!RuntimeReady(target)) throw new InvalidDataException("Paketlenmiş Playwright driver veya Chromium eksik.");
+        return target;
+    }
+
+    private static bool RuntimeReady(string directory) =>
+        File.Exists(Path.Combine(directory, "driver", "node.exe")) &&
+        File.Exists(Path.Combine(directory, "driver", "package", "cli.js")) &&
+        Directory.Exists(Path.Combine(directory, "browsers")) &&
+        Directory.EnumerateFiles(Path.Combine(directory, "browsers"), "chrome.exe", System.IO.SearchOption.AllDirectories).Any();
+
     private async Task StartProcessAsync(string engine, IReadOnlyList<string> arguments, string directory, CancellationToken token,
-        bool installOnly = false, string? progressFile = null)
+        string runtimeDirectory, string? progressFile = null)
     {
         var start = new ProcessStartInfo(engine) { WorkingDirectory = directory, UseShellExecute = false,
             CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var argument in arguments) start.ArgumentList.Add(argument);
+        start.Environment["PLAYWRIGHT_DRIVER_PATH"] = Path.Combine(runtimeDirectory, "driver");
+        start.Environment["PLAYWRIGHT_BROWSERS_PATH"] = Path.Combine(runtimeDirectory, "browsers");
         if (OperatingSystem.IsWindows()) start.Environment["NODE_EXTRA_CA_CERTS"] = PrepareWindowsCaBundle();
-        if (installOnly) start.Environment["PLAYWRIGHT_INSTALL_ONLY"] = "1";
         using var process = new Process { StartInfo = start };
         var blocked = false;
         var stderr = new Queue<string>();
@@ -161,8 +180,6 @@ public sealed class GoogleMapsScraperImportService : IBusinessSearchService
         lock (outputLock) detail = string.Join(" | ", stderr.Count > 0 ? stderr : stdout);
         if (detail.Length > 900) detail = detail[^900..];
         if (blocked) throw new InvalidOperationException($"CAPTCHA veya erişim engeli algılandı; arama durduruldu. {detail}");
-        if (installOnly && detail.Contains("SELF_SIGNED_CERT_IN_CHAIN", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException($"Playwright kurulumu TLS sertifika zincirini doğrulayamadı. Windows güvenilir kök sertifikalarını veya kurumunuzun kök sertifikasını kontrol edin. {detail}");
         if (process.ExitCode != 0) throw new InvalidOperationException($"Harici motor hata kodu {process.ExitCode}: {detail}");
     }
 
