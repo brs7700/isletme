@@ -23,7 +23,7 @@ public static partial class ContactExtractor
             if (EmailPattern().IsMatch(value)) emails.Add(value);
         }
         foreach (Match match in EmailPattern().Matches(document.Body?.TextContent ?? ""))
-            if (!FileLike.Any(ext => match.Value.EndsWith(ext, StringComparison.OrdinalIgnoreCase))) emails.Add(match.Value);
+            if (!FileLike.Any(ext => match.Value.Contains(ext, StringComparison.OrdinalIgnoreCase))) emails.Add(match.Value);
         var socials = new List<string>();
         foreach (var anchor in document.QuerySelectorAll("a[href]"))
         {
