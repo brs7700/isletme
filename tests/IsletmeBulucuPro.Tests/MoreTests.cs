@@ -34,7 +34,7 @@ public class MoreTests
         try
         {
             var options = new DbContextOptionsBuilder<CrmDbContext>().UseSqlite($"Data Source={path}").Options;
-            var factory = new LocalFactory(options);
+            IDbContextFactory<CrmDbContext> factory = new LocalFactory(options);
             await using (var db = await factory.CreateDbContextAsync()) await CrmSchema.UpgradeAsync(db);
             var crm = new CrmService(factory);
             var keep = await crm.SaveAsync(new Customer { Name = "Ada", Tags = "sıcak" });
