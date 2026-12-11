@@ -1,6 +1,8 @@
 name: Windows tests
 on:
   workflow_dispatch:
+  push:
+  pull_request:
 permissions:
   contents: read
 jobs:

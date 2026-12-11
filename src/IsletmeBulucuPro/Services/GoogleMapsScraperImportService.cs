@@ -47,7 +47,7 @@ public sealed class GoogleMapsScraperImportService : IBusinessSearchService
             Directory.CreateDirectory(temporaryDirectory);
             resultsPath = Path.Combine(temporaryDirectory, "results.csv");
             try { await RunEngineAsync(SuggestedQuery, temporaryDirectory, resultsPath, cancellationToken); }
-            catch { Directory.Delete(temporaryDirectory, true); throw; }
+            catch { TryDelete(temporaryDirectory); throw; }
         }
         else
         {
@@ -68,7 +68,12 @@ public sealed class GoogleMapsScraperImportService : IBusinessSearchService
         SourceRejectedCount = RawResultCount - filtered.Length;
         return new BusinessSearchPage(filtered, null);
         }
-        finally { if (temporaryDirectory is not null) Directory.Delete(temporaryDirectory, true); }
+        finally { if (temporaryDirectory is not null) TryDelete(temporaryDirectory); }
+    }
+
+    private static void TryDelete(string directory)
+    {
+        try { Directory.Delete(directory, true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
     }
 
     private string? ResolveEnginePath()
@@ -150,7 +155,7 @@ public sealed class GoogleMapsScraperImportService : IBusinessSearchService
                 destination.Enqueue(clean);
                 if (destination.Count > 6) destination.Dequeue();
             }
-            if (new[] { "captcha", "unusual traffic", "access denied", "verify you are human", "forbidden" }
+            if (new[] { "captcha", "unusual traffic", "access denied", "verify you are human", "403 forbidden" }
                 .Any(term => line.Contains(term, StringComparison.OrdinalIgnoreCase)))
             { blocked = true; if (!process.HasExited) process.Kill(entireProcessTree: true); }
         }

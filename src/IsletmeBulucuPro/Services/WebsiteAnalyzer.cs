@@ -21,6 +21,7 @@ public sealed class PublicUrlGuard(Func<string, CancellationToken, Task<IPAddres
 
     public static bool IsPublic(IPAddress address)
     {
+        if (address.IsIPv4MappedToIPv6) address = address.MapToIPv4();
         if (IPAddress.IsLoopback(address)) return false;
         if (address.AddressFamily == AddressFamily.InterNetworkV6)
             return !address.IsIPv6LinkLocal && !address.IsIPv6SiteLocal && !address.IsIPv6Multicast && !address.IsIPv6UniqueLocal;
@@ -52,7 +53,10 @@ public sealed class WebsiteAnalyzer(HttpClient client, PublicUrlGuard guard)
             lock (Sync)
             {
                 delay = LastRequest.TryGetValue(uri.Host, out var last) ? last.AddSeconds(5) - DateTimeOffset.UtcNow : TimeSpan.Zero;
-                LastRequest[uri.Host] = DateTimeOffset.UtcNow + (delay > TimeSpan.Zero ? delay : TimeSpan.Zero);
+                var now = DateTimeOffset.UtcNow;
+                foreach (var stale in LastRequest.Where(x => x.Value < now.AddMinutes(-10)).Select(x => x.Key).ToArray())
+                    LastRequest.Remove(stale);
+                LastRequest[uri.Host] = now + (delay > TimeSpan.Zero ? delay : TimeSpan.Zero);
             }
             if (delay > TimeSpan.Zero) await Task.Delay(delay, token);
             using var request = new HttpRequestMessage(HttpMethod.Get, uri);

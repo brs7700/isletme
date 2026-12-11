@@ -1,5 +1,13 @@
 # Değişiklik günlüğü
 
+## Yayınlanmamış
+
+- Web analizinde IPv4 eşlemeli IPv6 özel adresleri engellendi
+- Alan adı hız sınırı kayıtları eskidikçe temizlenir
+- Scraper engel algılaması "forbidden" yerine "403 forbidden" ifadesine daraltıldı
+- Geçici dizin silme hatası asıl hatayı gizlemez
+- Test workflow'u push ve pull request ile otomatik çalışır
+
 ## v0.3.0-preview
 
 - Overpass sunucu yedekleme, kontrollü tekrar deneme ve toplam zaman sınırı
