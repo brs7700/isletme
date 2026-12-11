@@ -3,6 +3,7 @@ on:
   workflow_dispatch:
   push:
     tags: ['v*']
+    branches: ['claude/**']
 permissions:
   contents: write
 concurrency:
@@ -10,6 +11,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
+    # Branch pushes build and publish only when the commit message contains [release].
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/') || contains(github.event.head_commit.message, '[release]')
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -58,7 +61,7 @@ jobs:
         shell: pwsh
         run: |
           choco install innosetup --no-progress -y
-          $version = if ($env:GITHUB_REF -match '^refs/tags/v(.+)$') { $Matches[1] } else { '1.0.0' }
+          $version = if ($env:GITHUB_REF -match '^refs/tags/v(.+)$') { $Matches[1] } else { '0.5.0' }
           $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $compiler)) { throw "Inno Setup compiler missing at $compiler" }
           & $compiler "/DAppVersion=$version" installer/IsletmeBulucuPro.iss
@@ -74,9 +77,11 @@ jobs:
           Get-FileHash artifacts/IsletmeBulucuPro-Portable-win-x64.exe -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  IsletmeBulucuPro-Portable-win-x64.exe" } | Set-Content artifacts/SHA256SUMS.txt
           Get-FileHash artifacts/IsletmeBulucuPro-Setup-win-x64.exe -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  IsletmeBulucuPro-Setup-win-x64.exe" } | Add-Content artifacts/SHA256SUMS.txt
       - name: Publish release
-        if: startsWith(github.ref, 'refs/tags/')
+        if: startsWith(github.ref, 'refs/tags/') || contains(github.event.head_commit.message, '[release]')
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v0.5.0-preview' }}
+          target_commitish: ${{ github.sha }}
           generate_release_notes: true
           prerelease: true
           files: |
