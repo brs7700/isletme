@@ -44,12 +44,27 @@ public partial class App : System.Windows.Application
         var window = _host.Services.GetRequiredService<MainWindow>();
         window.DataContext = _host.Services.GetRequiredService<MainViewModel>();
         window.Show();
+        _ = CheckForUpdateAsync(window);
         try
         {
             var summary = await scope.ServiceProvider.GetRequiredService<CrmService>().SummaryAsync();
             if (summary.Overdue + summary.DueToday > 0)
                 System.Windows.MessageBox.Show(window, $"{summary.Overdue} geciken, {summary.DueToday} bugünkü hatırlatmanız var.\nMüşteriler ekranından görebilirsiniz.",
                     "Hatırlatmalar", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception) { }
+    }
+    private static async Task CheckForUpdateAsync(Window window)
+    {
+        try
+        {
+            var update = await UpdateChecker.CheckAsync();
+            if (update is null) return;
+            var answer = System.Windows.MessageBox.Show(window,
+                $"Yeni sürüm var: {update.Tag}\nİndirme sayfasını açmak ister misiniz?", "Güncelleme",
+                MessageBoxButton.YesNo, MessageBoxImage.Information);
+            if (answer == MessageBoxResult.Yes)
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(update.DownloadUrl) { UseShellExecute = true });
         }
         catch (Exception) { }
     }

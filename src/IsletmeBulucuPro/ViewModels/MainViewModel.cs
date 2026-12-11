@@ -147,6 +147,23 @@ public sealed class MainViewModel(IEnumerable<IBusinessSearchService> providers,
     public ICommand CrmAnalyzeSelectedCommand => new AsyncCommand(Crm.AnalyzeSelectedAsync);
     public ICommand BackupCommand => new AsyncCommand(Crm.BackupNowAsync);
     public ICommand RestoreCommand => new AsyncCommand(Crm.RestoreAsync);
+    public ICommand CrmQueueCommand => new AsyncCommand(Crm.QueueNextAsync);
+    public ICommand CrmRemind1Command => new AsyncCommand(() => Crm.SetReminderAsync(1));
+    public ICommand CrmRemind3Command => new AsyncCommand(() => Crm.SetReminderAsync(3));
+    public ICommand CrmRemind7Command => new AsyncCommand(() => Crm.SetReminderAsync(7));
+    public ICommand CrmRemind14Command => new AsyncCommand(() => Crm.SetReminderAsync(14));
+    public ICommand CrmOfferCommand => new AsyncCommand(Crm.OfferAsync);
+    public ICommand CrmFindContactsCommand => new AsyncCommand(Crm.FindContactsAsync);
+    public ICommand CrmDashboardCommand => new AsyncCommand(Crm.ShowDashboardAsync);
+    public ICommand CrmCalendarCommand => new AsyncCommand(Crm.ShowCalendarAsync);
+    public ICommand CrmDuplicatesCommand => new AsyncCommand(Crm.ShowDuplicatesAsync);
+    public IReadOnlyList<SectorPack> SectorPackList => SectorPacks.All;
+    private SectorPack? _selectedPack;
+    public SectorPack? SelectedPack
+    {
+        get => _selectedPack;
+        set { _selectedPack = value; if (value is not null) { Query = value.Keyword; Sector = value.Sector; Status = $"“{value.Name}” paketi uygulandı · il/ilçe seçip Ara'ya basın."; } OnPropertyChanged(); }
+    }
     public ICommand CrmImportCommand => new AsyncCommand(Crm.ImportFileAsync);
     public ICommand ExportCsvCommand => new AsyncCommand(() => Crm.ExportAsync(false));
     public ICommand ExportXlsxCommand => new AsyncCommand(() => Crm.ExportAsync(true));

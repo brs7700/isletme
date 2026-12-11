@@ -3,6 +3,12 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="İşletme Bulucu Pro" Width="1240" Height="800" MinWidth="960" MinHeight="680"
         Background="#0D1422" Foreground="#EDF3FA" FontFamily="Segoe UI">
+    <Window.InputBindings>
+        <KeyBinding Key="D1" Modifiers="Control" Command="{Binding ShowSearchCommand}"/>
+        <KeyBinding Key="D2" Modifiers="Control" Command="{Binding ShowCrmCommand}"/>
+        <KeyBinding Key="D3" Modifiers="Control" Command="{Binding ShowSettingsCommand}"/>
+        <KeyBinding Key="Return" Modifiers="Control" Command="{Binding SearchCommand}"/>
+    </Window.InputBindings>
     <Window.Resources>
         <SolidColorBrush x:Key="PanelBrush" Color="#18243A"/>
         <SolidColorBrush x:Key="InputBrush" Color="#101B2D"/>
@@ -83,7 +89,7 @@
                 <Button Content="⌕  İşletme Bulucu" Command="{Binding ShowSearchCommand}" HorizontalContentAlignment="Left" Background="#21435A"/>
                 <Button Content="◉  Müşteriler" Command="{Binding ShowCrmCommand}" HorizontalContentAlignment="Left" Margin="0,8,0,0"/>
                 <Button Content="⚙  Ayarlar" Command="{Binding ShowSettingsCommand}" HorizontalContentAlignment="Left" Margin="0,8,0,0"/>
-                <TextBlock Text="Sonraki aşama: teklifler ve raporlar" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="3,30,0,0"/>
+                <TextBlock Text="Kısayollar: Ctrl+1 arama, Ctrl+2 müşteriler, Ctrl+3 ayarlar, Ctrl+Enter ara" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="3,30,0,0"/>
                 <TextBlock Text="Google canlı araması kapalı" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="3,28,0,0"/>
             </StackPanel>
         </Border>
@@ -107,7 +113,8 @@
                         <Button Content="Uygula" Command="{Binding ApplySearchCommand}" Margin="8,0,0,0"/>
                         <Button Content="Sil" Command="{Binding DeleteSearchCommand}" Margin="8,0,16,0"/>
                         <TextBox Width="160" Text="{Binding SavedSearchName, UpdateSourceTrigger=PropertyChanged}" ToolTip="Geçerli aramayı bu adla kaydet"/>
-                        <Button Content="Aramayı kaydet" Command="{Binding SaveSearchCommand}" Margin="8,0,0,0"/>
+                        <Button Content="Aramayı kaydet" Command="{Binding SaveSearchCommand}" Margin="8,0,16,0"/>
+                        <ComboBox Width="150" ItemsSource="{Binding SectorPackList}" SelectedItem="{Binding SelectedPack}" ToolTip="Sektör paketi"/>
                     </StackPanel>
                     <StackPanel Margin="0,0,0,12">
                         <StackPanel.Style><Style TargetType="StackPanel"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding SelectedProvider.ProviderId}" Value="google-maps-scraper-import"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></StackPanel.Style>
@@ -199,6 +206,9 @@
                         <Button Content="CSV dışa aktar" Command="{Binding ExportCsvCommand}" Margin="8,0"/>
                         <Button Content="Excel dışa aktar" Command="{Binding ExportXlsxCommand}"/>
                         <Button Content="İçe aktar (CSV/Excel)" Command="{Binding CrmImportCommand}" Margin="8,0,0,0"/>
+                        <Button Content="Pano" Command="{Binding CrmDashboardCommand}" Margin="8,0,0,0"/>
+                        <Button Content="Takvim" Command="{Binding CrmCalendarCommand}" Margin="8,0,0,0"/>
+                        <Button Content="Benzer kayıtlar" Command="{Binding CrmDuplicatesCommand}" Margin="8,0,0,0"/>
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
                         <TextBlock Text="Seçilenlere:" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
@@ -206,7 +216,8 @@
                         <Button Content="Durumu uygula" Command="{Binding CrmBulkStatusCommand}" Margin="8,0,16,0"/>
                         <TextBox Width="140" Text="{Binding Crm.BulkTag}" ToolTip="Eklenecek etiket(ler)"/>
                         <Button Content="Etiket ekle" Command="{Binding CrmBulkTagCommand}" Margin="8,0,16,0"/>
-                        <Button Content="Siteleri analiz et" Command="{Binding CrmAnalyzeSelectedCommand}"/>
+                        <Button Content="Siteleri analiz et" Command="{Binding CrmAnalyzeSelectedCommand}" Margin="0,0,8,0"/>
+                        <Button Content="WhatsApp kuyruğu" Command="{Binding CrmQueueCommand}"/>
                     </StackPanel>
                 </StackPanel>
             </Border>
@@ -235,7 +246,8 @@
                         <TextBlock Text="Web sitesi"/><TextBox Text="{Binding Crm.Editor.Website}" Margin="0,4,0,9"/>
                         <TextBlock Text="Durum"/><ComboBox ItemsSource="{Binding Crm.Statuses}" SelectedItem="{Binding Crm.Editor.Status}" Margin="0,4,0,9"/>
                         <TextBlock Text="Etiketler (virgülle)"/><TextBox Text="{Binding Crm.Editor.Tags}" Margin="0,4,0,9"/>
-                        <TextBlock Text="Hatırlatma tarihi"/><DatePicker SelectedDate="{Binding Crm.Editor.ReminderUtc}" Margin="0,4,0,9"/>
+                        <TextBlock Text="Hatırlatma tarihi"/><DatePicker SelectedDate="{Binding Crm.Editor.ReminderUtc}" Margin="0,4,0,6"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,9"><TextBlock Text="Hızlı:" VerticalAlignment="Center" Margin="0,0,6,0"/><Button Content="+1g" Command="{Binding CrmRemind1Command}"/><Button Content="+3g" Command="{Binding CrmRemind3Command}" Margin="4,0,0,0"/><Button Content="+7g" Command="{Binding CrmRemind7Command}" Margin="4,0,0,0"/><Button Content="+14g" Command="{Binding CrmRemind14Command}" Margin="4,0,0,0"/></StackPanel>
                         <TextBlock Text="İletişim notları"/><TextBox Text="{Binding Crm.Editor.Notes}" Height="65" TextWrapping="Wrap" AcceptsReturn="True" Margin="0,4,0,9"/>
                         <StackPanel Orientation="Horizontal"><Button Content="Kaydet" Command="{Binding CrmSaveCommand}"/><Button Content="Sil" Command="{Binding CrmDeleteCommand}" Margin="8,0,0,0"/></StackPanel>
                         <Separator Margin="0,14"/>
@@ -246,7 +258,8 @@
                         <ComboBox ItemsSource="{Binding Crm.TemplateNames}" SelectedItem="{Binding Crm.SelectedTemplate}" Margin="0,7,0,0"/>
                         <StackPanel Orientation="Horizontal" Margin="0,8,0,0"><Button Content="WhatsApp" Command="{Binding CrmWhatsAppCommand}"/><Button Content="Ara" Command="{Binding CrmCallCommand}" Margin="8,0,0,0"/></StackPanel>
                         <Separator Margin="0,14"/>
-                        <TextBlock Text="Web sitesi analizi" FontWeight="SemiBold"/><Button Content="Siteyi analiz et" Command="{Binding CrmAnalyzeCommand}" Margin="0,8,0,0"/>
+                        <TextBlock Text="Web sitesi analizi" FontWeight="SemiBold"/><StackPanel Orientation="Horizontal" Margin="0,8,0,0"><Button Content="Siteyi analiz et" Command="{Binding CrmAnalyzeCommand}"/><Button Content="İletişim bul" Command="{Binding CrmFindContactsCommand}" Margin="8,0,0,0"/></StackPanel>
+                        <Button Content="Teklif hazırla" Command="{Binding CrmOfferCommand}" HorizontalAlignment="Left" Margin="0,8,0,0"/>
                         <TextBlock Text="{Binding Crm.LastAudit.Summary}" Foreground="{StaticResource MutedBrush}" Margin="0,8,0,0"/>
                     </StackPanel></ScrollViewer>
                 </Border>

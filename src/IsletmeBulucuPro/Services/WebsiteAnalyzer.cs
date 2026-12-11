@@ -81,6 +81,30 @@ public sealed class WebsiteAnalyzer(HttpClient client, PublicUrlGuard guard)
         finally { Gate.Release(); }
     }
 
+    public async Task<ExtractedContacts> FindContactsAsync(string website, CancellationToken token = default)
+    {
+        if (!Uri.TryCreate(website, UriKind.Absolute, out var uri)) throw new ArgumentException("Geçerli bir web adresi girin.");
+        await guard.ResolveAsync(uri, token);
+        await Gate.WaitAsync(token);
+        try
+        {
+            TimeSpan delay;
+            lock (Sync)
+            {
+                delay = LastRequest.TryGetValue(uri.Host, out var last) ? last.AddSeconds(5) - DateTimeOffset.UtcNow : TimeSpan.Zero;
+                LastRequest[uri.Host] = DateTimeOffset.UtcNow + (delay > TimeSpan.Zero ? delay : TimeSpan.Zero);
+            }
+            if (delay > TimeSpan.Zero) await Task.Delay(delay, token);
+            using var response = await client.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, token);
+            if (!response.IsSuccessStatusCode) throw new InvalidOperationException($"HTTP {(int)response.StatusCode}");
+            if (response.Content.Headers.ContentLength is > 2_000_000) throw new InvalidOperationException("Sayfa boyutu sınırı aşıldı.");
+            var html = await response.Content.ReadAsStringAsync(token);
+            if (html.Length > 2_000_000) throw new InvalidOperationException("Sayfa boyutu sınırı aşıldı.");
+            return ContactExtractor.Extract(html);
+        }
+        finally { Gate.Release(); }
+    }
+
     public static HttpClient CreateProtectedClient(PublicUrlGuard guard)
     {
         var handler = new SocketsHttpHandler { AllowAutoRedirect = false };

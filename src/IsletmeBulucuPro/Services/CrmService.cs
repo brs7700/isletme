@@ -134,4 +134,54 @@ public sealed class CrmService(IDbContextFactory<CrmDbContext> factory)
         }
         return new ImportResult(added, duplicates, invalid);
     }
+
+    public async Task<Customer> MergeAsync(int keepId, IReadOnlyCollection<int> removeIds, CancellationToken token = default)
+    {
+        await using var db = await factory.CreateDbContextAsync(token);
+        var keep = await db.Customers.FindAsync([keepId], token) ?? throw new InvalidOperationException("Korunacak müşteri bulunamadı.");
+        var others = await db.Customers.Where(x => removeIds.Contains(x.Id) && x.Id != keepId).ToListAsync(token);
+        foreach (var other in others)
+        {
+            if (string.IsNullOrWhiteSpace(keep.Phone)) keep.Phone = other.Phone;
+            if (string.IsNullOrWhiteSpace(keep.Sector)) keep.Sector = other.Sector;
+            if (string.IsNullOrWhiteSpace(keep.Address)) keep.Address = other.Address;
+            if (string.IsNullOrWhiteSpace(keep.District)) keep.District = other.District;
+            if (string.IsNullOrWhiteSpace(keep.Website)) keep.Website = other.Website;
+            if (keep.Status == CustomerStatus.Yeni) keep.Status = other.Status;
+            if (!string.IsNullOrWhiteSpace(other.Notes) && !keep.Notes.Contains(other.Notes, StringComparison.Ordinal))
+                keep.Notes = string.IsNullOrWhiteSpace(keep.Notes) ? other.Notes : keep.Notes + "\n" + other.Notes;
+            if (other.ReminderUtc is DateTime reminder && (keep.ReminderUtc is null || reminder < keep.ReminderUtc)) keep.ReminderUtc = reminder;
+            keep.Tags = string.Join(", ", CrmSchema.NormalizeTags(keep.Tags).Concat(CrmSchema.NormalizeTags(other.Tags)).Distinct(CrmSchema.TagComparer));
+            foreach (var contact in await db.ContactEvents.Where(x => x.CustomerId == other.Id).ToListAsync(token)) contact.CustomerId = keepId;
+            foreach (var audit in await db.WebsiteAudits.Where(x => x.CustomerId == other.Id).ToListAsync(token)) audit.CustomerId = keepId;
+        }
+        await db.SaveChangesAsync(token);
+        db.Customers.RemoveRange(others);
+        await db.SaveChangesAsync(token);
+        return keep;
+    }
+
+    public async Task<DashboardStats> DashboardAsync(DateTime? today = null, CancellationToken token = default)
+    {
+        var day = (today ?? DateTime.Today).Date;
+        await using var db = await factory.CreateDbContextAsync(token);
+        var rows = await db.Customers.AsNoTracking().Select(x => new { x.Status, x.CreatedUtc }).ToListAsync(token);
+        var monday = day.AddDays(-(((int)day.DayOfWeek + 6) % 7));
+        var weekly = Enumerable.Range(0, 8).Select(i => monday.AddDays(-7 * (7 - i)))
+            .Select(start => new WeekCount(start, rows.Count(r => r.CreatedUtc.ToLocalTime().Date >= start && r.CreatedUtc.ToLocalTime().Date < start.AddDays(7)))).ToArray();
+        var byStatus = rows.GroupBy(r => r.Status).ToDictionary(g => g.Key, g => g.Count());
+        int Count(CustomerStatus s) => byStatus.GetValueOrDefault(s);
+        var decided = Count(CustomerStatus.Kazanıldı) + Count(CustomerStatus.Reddedildi);
+        var contacts7 = await db.ContactEvents.AsNoTracking().CountAsync(x => x.OccurredUtc >= DateTime.UtcNow.AddDays(-7), token);
+        return new DashboardStats(rows.Count, byStatus, weekly, decided == 0 ? null : (double)Count(CustomerStatus.Kazanıldı) / decided, contacts7);
+    }
+
+    public async Task<IReadOnlyList<Customer>> WithRemindersAsync(CancellationToken token = default)
+    {
+        await using var db = await factory.CreateDbContextAsync(token);
+        return await db.Customers.AsNoTracking().Where(x => x.ReminderUtc != null).OrderBy(x => x.ReminderUtc).ToListAsync(token);
+    }
 }
+
+public sealed record WeekCount(DateTime WeekStart, int Count);
+public sealed record DashboardStats(int Total, IReadOnlyDictionary<CustomerStatus, int> ByStatus, IReadOnlyList<WeekCount> Weekly, double? WinRate, int ContactsLast7Days);

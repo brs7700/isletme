@@ -2,6 +2,10 @@
 
 ## Yayınlanmamış
 
+- Pano, hatırlatma takvimi, benzer kayıt bulma ve birleştirme
+- Teklif oluşturucu (yazdırılabilir HTML/PDF), web sitesinden e-posta ve sosyal medya bulma
+- Hızlı hatırlatma (+1/+3/+7/+14 gün), WhatsApp kuyruğu, sektör paketleri
+- Yeni sürüm kontrolü ve klavye kısayolları
 - Arama sonuçlarında Potansiyel puanı (0-100) sütunu
 - Açılışta geciken/bugünkü hatırlatma uyarısı
 - Müşteri kartından WhatsApp (hazır mesaj şablonları) ve arama; işlem görüşme geçmişine yazılır

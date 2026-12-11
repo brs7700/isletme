@@ -184,6 +184,103 @@ public sealed class CrmViewModel(CrmService crm, CustomerExportService exporter,
     }
     private string _backupMessage = "";
     public string BackupMessage { get => _backupMessage; private set { _backupMessage = value; Changed(); } }
+    private List<Customer>? _queue;
+    private int _queueIndex;
+    public async Task QueueNextAsync()
+    {
+        if (_queue is null || _queueIndex >= _queue.Count)
+        {
+            var ids = SelectedIds.ToHashSet();
+            _queue = Customers.Where(c => ids.Contains(c.Id) && ContactLinks.NormalizePhone(c.Phone).Length > 0).ToList();
+            _queueIndex = 0;
+            if (_queue.Count == 0) { _queue = null; Message = "Önce listeden telefonu olan müşterileri seçin."; return; }
+        }
+        var customer = _queue[_queueIndex++];
+        var text = ContactLinks.Fill(ContactLinks.Templates.First(t => t.Name == SelectedTemplate).Text, customer.Name);
+        var url = ContactLinks.WhatsAppUrl(customer.Phone, text)!;
+        var finished = _queueIndex >= _queue.Count;
+        var progress = $"{_queueIndex}/{_queue.Count}";
+        try
+        {
+            Open(url);
+            await crm.AddContactAsync(customer.Id, $"WhatsApp mesajı hazırlandı ({SelectedTemplate})");
+            if (finished) _queue = null;
+            Message = $"Kuyruk {progress}: {customer.Name} için WhatsApp açıldı. Mesajı kendiniz gönderin." + (finished ? " Kuyruk bitti." : " Sıradaki için düğmeye tekrar basın.");
+        }
+        catch (Exception e) { _queue = null; Message = $"Kuyruk durdu: {e.Message}"; }
+    }
+    public async Task SetReminderAsync(int days)
+    {
+        if (SelectedCustomer is null) { Message = "Önce kayıtlı bir müşteri seçin."; return; }
+        try
+        {
+            var id = SelectedCustomer.Id;
+            Editor.ReminderUtc = DateTime.Today.AddDays(days);
+            await crm.SaveAsync(Editor);
+            await RefreshAsync();
+            SelectedCustomer = Customers.FirstOrDefault(x => x.Id == id);
+            Message = $"Hatırlatma {DateTime.Today.AddDays(days):dd.MM.yyyy} tarihine ayarlandı.";
+        }
+        catch (Exception e) { Message = e.Message; }
+    }
+    public async Task OfferAsync()
+    {
+        if (SelectedCustomer is null) { Message = "Önce kayıtlı bir müşteri seçin."; return; }
+        try
+        {
+            var audit = LastAudit ?? await crm.LatestAuditAsync(SelectedCustomer.Id);
+            var path = Path.Combine(Path.GetTempPath(), $"Teklif-{Guid.NewGuid():N}.html");
+            await File.WriteAllTextAsync(path, OfferBuilder.BuildHtml(SelectedCustomer, audit), new System.Text.UTF8Encoding(false));
+            Open(path);
+            Message = "Teklif tarayıcıda açıldı. Yazdır (Ctrl+P) ile PDF olarak kaydedebilirsiniz.";
+        }
+        catch (Exception e) { Message = $"Teklif hazırlanamadı: {e.Message}"; }
+    }
+    public async Task FindContactsAsync()
+    {
+        if (SelectedCustomer is null) { Message = "Önce kayıtlı bir müşteri seçin."; return; }
+        if (string.IsNullOrWhiteSpace(Editor.Website)) { Message = "Müşterinin web sitesi yok."; return; }
+        try
+        {
+            var found = await analyzer.FindContactsAsync(Editor.Website);
+            var lines = found.Emails.Select(x => "E-posta: " + x).Concat(found.Socials.Select(x => "Sosyal: " + x))
+                .Where(line => !Editor.Notes.Contains(line, StringComparison.OrdinalIgnoreCase)).ToArray();
+            if (lines.Length == 0) { Message = "Yeni e-posta veya sosyal medya bağlantısı bulunamadı."; return; }
+            var id = SelectedCustomer.Id;
+            Editor.Notes = string.IsNullOrWhiteSpace(Editor.Notes) ? string.Join("\n", lines) : Editor.Notes + "\n" + string.Join("\n", lines);
+            await crm.SaveAsync(Editor);
+            await RefreshAsync();
+            SelectedCustomer = Customers.FirstOrDefault(x => x.Id == id);
+            Message = $"{lines.Length} iletişim bilgisi notlara eklendi.";
+        }
+        catch (Exception e) { Message = $"İletişim bilgisi bulunamadı: {e.Message}"; }
+    }
+    public async Task ShowDashboardAsync()
+    {
+        try { IsletmeBulucuPro.Views.ToolWindows.ShowDashboard(await crm.DashboardAsync()); }
+        catch (Exception e) { Message = e.Message; }
+    }
+    public async Task ShowCalendarAsync()
+    {
+        try { IsletmeBulucuPro.Views.ToolWindows.ShowCalendar(await crm.WithRemindersAsync()); }
+        catch (Exception e) { Message = e.Message; }
+    }
+    public async Task ShowDuplicatesAsync()
+    {
+        try
+        {
+            var groups = DuplicateFinder.Find(await crm.ListAsync(new CustomerFilter()));
+            if (groups.Count == 0) { Message = "Benzer kayıt bulunamadı."; return; }
+            IsletmeBulucuPro.Views.ToolWindows.ShowDuplicates(groups, async group =>
+            {
+                var keep = group.Customers[0];
+                await crm.MergeAsync(keep.Id, group.Customers.Skip(1).Select(c => c.Id).ToArray());
+                await RefreshAsync();
+                return $"{group.Customers.Count} kayıt “{keep.Name}” altında birleştirildi.";
+            });
+        }
+        catch (Exception e) { Message = e.Message; }
+    }
     public async Task BulkApplyAsync(bool status)
     {
         if (SelectedIds.Count == 0) { Message = "Önce listeden bir veya daha fazla müşteri seçin."; return; }
