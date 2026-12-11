@@ -24,7 +24,7 @@ public sealed class CrmService(IDbContextFactory<CrmDbContext> factory)
         if (!string.IsNullOrWhiteSpace(filter.Tag))
         {
             var wanted = CrmSchema.NormalizeTags(filter.Tag);
-            list = list.Where(x => wanted.All(tag => CrmSchema.NormalizeTags(x.Tags).Contains(tag, StringComparer.OrdinalIgnoreCase))).ToList();
+            list = list.Where(x => wanted.All(tag => CrmSchema.NormalizeTags(x.Tags).Contains(tag, CrmSchema.TagComparer))).ToList();
         }
         return list;
     }
@@ -116,7 +116,7 @@ public sealed class CrmService(IDbContextFactory<CrmDbContext> factory)
         {
             if (status is CustomerStatus value) customer.Status = value;
             if (extra.Length > 0)
-                customer.Tags = string.Join(", ", CrmSchema.NormalizeTags(customer.Tags).Concat(extra).Distinct(StringComparer.OrdinalIgnoreCase));
+                customer.Tags = string.Join(", ", CrmSchema.NormalizeTags(customer.Tags).Concat(extra).Distinct(CrmSchema.TagComparer));
         }
         await db.SaveChangesAsync(token);
         return customers.Count;

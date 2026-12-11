@@ -14,9 +14,12 @@ public static class CrmSchema
             await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"Customers\" ADD COLUMN \"Tags\" TEXT NOT NULL DEFAULT ''", token);
     }
 
+    // Turkish casing: "SICAK" must equal "sıcak" (dotless i).
+    public static readonly StringComparer TagComparer = StringComparer.Create(new System.Globalization.CultureInfo("tr-TR"), true);
+
     public static string[] NormalizeTags(string? tags) =>
         (tags ?? "").Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            .Distinct(TagComparer).ToArray();
 
     private static async Task<bool> HasColumnAsync(CrmDbContext db, string table, string column, CancellationToken token)
     {
