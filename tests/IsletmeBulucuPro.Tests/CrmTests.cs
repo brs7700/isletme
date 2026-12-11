@@ -76,7 +76,7 @@ INSERT INTO ""Customers"" VALUES (1,'Eski Kayıt','','','','','','','Yeni','2026
                     var other = new CrmService(f2);
                     var first = await other.ImportRowsAsync(rows);
                     Assert.Equal(2, first.Added);
-                    var second = await other.ImportRowsAsync(rows);
+                    var second = await other.ImportRowsAsync(CustomerImportReader.Read(file));
                     Assert.Equal(2, second.Duplicates);
                     Assert.Equal(CustomerStatus.Arandı, (await other.ListAsync(new CustomerFilter())).First().Status);
                 }
