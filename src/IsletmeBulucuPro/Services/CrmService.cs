@@ -5,6 +5,8 @@ namespace IsletmeBulucuPro.Services;
 
 public sealed record CustomerFilter(DateTime? FromUtc = null, DateTime? ToUtc = null, string? Sector = null, string? District = null, CustomerStatus? Status = null);
 
+public sealed record CrmSummary(int Overdue, int DueToday, IReadOnlyDictionary<CustomerStatus, int> ByStatus);
+
 public sealed class CrmService(IDbContextFactory<CrmDbContext> factory)
 {
     public async Task<IReadOnlyList<Customer>> ListAsync(CustomerFilter filter, CancellationToken token = default)
@@ -78,5 +80,19 @@ public sealed class CrmService(IDbContextFactory<CrmDbContext> factory)
         if (!await db.Customers.AnyAsync(x => x.Id == audit.CustomerId, token)) throw new InvalidOperationException("Müşteri bulunamadı.");
         db.WebsiteAudits.Add(audit);
         await db.SaveChangesAsync(token);
+    }
+
+    // Reminder dates are picked as local dates, so they are compared with the local calendar day.
+    public async Task<CrmSummary> SummaryAsync(DateTime? today = null, CancellationToken token = default)
+    {
+        var day = (today ?? DateTime.Today).Date;
+        await using var db = await factory.CreateDbContextAsync(token);
+        var open = db.Customers.AsNoTracking().Where(x => x.ReminderUtc != null &&
+            x.Status != CustomerStatus.Kazanıldı && x.Status != CustomerStatus.Reddedildi);
+        var overdue = await open.CountAsync(x => x.ReminderUtc < day, token);
+        var dueToday = await open.CountAsync(x => x.ReminderUtc >= day && x.ReminderUtc < day.AddDays(1), token);
+        var groups = await db.Customers.AsNoTracking().GroupBy(x => x.Status)
+            .Select(g => new { g.Key, Count = g.Count() }).ToListAsync(token);
+        return new CrmSummary(overdue, dueToday, groups.ToDictionary(x => x.Key, x => x.Count));
     }
 }

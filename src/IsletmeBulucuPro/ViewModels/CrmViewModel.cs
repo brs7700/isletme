@@ -57,9 +57,23 @@ public sealed class CrmViewModel(CrmService crm, CustomerExportService exporter,
         {
             Customers.Clear();
             foreach (var customer in await crm.ListAsync(CurrentFilter)) Customers.Add(customer);
-            Message = $"{Customers.Count} müşteri";
+            Message = $"{Customers.Count} müşteri" + await SummaryTextAsync();
         }
         catch (Exception e) { Message = e.Message; }
+    }
+    private async Task<string> SummaryTextAsync()
+    {
+        try
+        {
+            var summary = await crm.SummaryAsync();
+            var parts = new List<string>();
+            if (summary.Overdue > 0) parts.Add($"⚠ {summary.Overdue} geciken hatırlatma");
+            if (summary.DueToday > 0) parts.Add($"{summary.DueToday} hatırlatma bugün");
+            var funnel = string.Join(", ", Statuses.Where(summary.ByStatus.ContainsKey).Select(x => $"{x} {summary.ByStatus[x]}"));
+            if (funnel.Length > 0) parts.Add(funnel);
+            return parts.Count == 0 ? "" : " · " + string.Join(" · ", parts);
+        }
+        catch { return ""; }
     }
     public async Task SaveAsync()
     {

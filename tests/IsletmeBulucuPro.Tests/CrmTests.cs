@@ -13,6 +13,29 @@ namespace IsletmeBulucuPro.Tests;
 public class CrmTests
 {
     [Fact]
+    public async Task Summary_counts_overdue_due_today_and_funnel()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".db");
+        try
+        {
+            var factory = Factory(path);
+            await using (var db = await factory.CreateDbContextAsync()) await db.Database.EnsureCreatedAsync();
+            var crm = new CrmService(factory);
+            var today = new DateTime(2026, 6, 10);
+            await crm.SaveAsync(new Customer { Name = "A", Phone = "02121110001", ReminderUtc = today.AddDays(-2) });
+            await crm.SaveAsync(new Customer { Name = "B", Phone = "02121110002", ReminderUtc = today });
+            await crm.SaveAsync(new Customer { Name = "C", Phone = "02121110003", ReminderUtc = today.AddDays(3) });
+            await crm.SaveAsync(new Customer { Name = "D", Phone = "02121110004", ReminderUtc = today.AddDays(-5), Status = CustomerStatus.Kazanıldı });
+            var summary = await crm.SummaryAsync(today);
+            Assert.Equal(1, summary.Overdue);
+            Assert.Equal(1, summary.DueToday);
+            Assert.Equal(3, summary.ByStatus[CustomerStatus.Yeni]);
+            Assert.Equal(1, summary.ByStatus[CustomerStatus.Kazanıldı]);
+        }
+        finally { SqliteConnection.ClearAllPools(); File.Delete(path); }
+    }
+
+    [Fact]
     public async Task Customer_crud_duplicate_history_and_filters_use_sqlite()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".db");

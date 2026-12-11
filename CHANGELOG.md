@@ -2,6 +2,8 @@
 
 ## Yayınlanmamış
 
+- Müşteri listesi durum çubuğunda geciken/bugünkü hatırlatma sayısı ve satış hunisi özeti
+- Google Maps Scraper sonuçları CRM'e kaydedilebilir ve dışa aktarılabilir
 - Web analizinde IPv4 eşlemeli IPv6 özel adresleri engellendi
 - Alan adı hız sınırı kayıtları eskidikçe temizlenir
 - Scraper engel algılaması "forbidden" yerine "403 forbidden" ifadesine daraltıldı
