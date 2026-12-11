@@ -21,6 +21,13 @@ public partial class MainWindow : System.Windows.Window
         if (DataContext is IsletmeBulucuPro.ViewModels.MainViewModel viewModel && sender is System.Windows.Controls.DataGrid grid)
             viewModel.Crm.SelectedIds = grid.SelectedItems.OfType<IsletmeBulucuPro.Models.Customer>().Select(c => c.Id).ToArray();
     }
+    private void OnResultsSelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (DataContext is IsletmeBulucuPro.ViewModels.MainViewModel viewModel && sender is System.Windows.Controls.DataGrid grid)
+            viewModel.SelectedBusinesses = grid.SelectedItems.OfType<IsletmeBulucuPro.Models.Business>().ToArray();
+    }
+    private void OnSelectAllResults(object sender, System.Windows.RoutedEventArgs e) { ResultsGrid.SelectAll(); ResultsGrid.Focus(); }
+    private void OnClearResultSelection(object sender, System.Windows.RoutedEventArgs e) => ResultsGrid.UnselectAll();
     private void OnKeySaveClicked(object sender, System.Windows.RoutedEventArgs e)
         => Dispatcher.BeginInvoke(() => ApiKeyBox.Clear());
     private void OnApiKeyChanged(object sender, System.Windows.RoutedEventArgs e)

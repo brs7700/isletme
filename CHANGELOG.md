@@ -2,6 +2,8 @@
 
 ## Yayınlanmamış
 
+- Arama sonuçlarında çoklu seçim, Tümünü seç / Seçimi temizle ve seçilenleri toplu CRM'e aktarma
+- Sonuçları OpenStreetMap haritasında gösterme (tarayıcıda açılır, internet gerekir)
 - Seçili müşterilere toplu durum ve etiket uygulama
 - CSV/XLSX müşteri içe aktarma (mükerrer ve geçersiz satır raporu)
 - Müşterilere etiket alanı, etiket filtresi ve dışa aktarmada Etiketler sütunu

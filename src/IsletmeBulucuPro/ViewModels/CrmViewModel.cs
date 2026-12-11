@@ -167,6 +167,33 @@ public sealed class CrmViewModel(CrmService crm, CustomerExportService exporter,
         }
         catch (Exception e) { Message = $"Dışa aktarma başarısız: {e.Message}"; }
     }
+    public async Task<string> ImportManyAsync(IEnumerable<(Business Business, IBusinessSearchService? Provider)> items)
+    {
+        int added = 0, duplicates = 0, blocked = 0, failed = 0;
+        foreach (var (business, provider) in items)
+        {
+            if (provider is null || !provider.CanExport || provider.ProviderId == "google-places" || business.IsDemo)
+            { blocked++; continue; }
+            try
+            {
+                await crm.SaveAsync(new Customer
+                {
+                    Name = business.Name, Phone = business.Phone ?? "", Sector = business.Category,
+                    Address = business.Address, Website = business.Website ?? "", SourceId = provider.ProviderId,
+                    CanExport = provider.CanExport
+                });
+                added++;
+            }
+            catch (InvalidOperationException) { duplicates++; }
+            catch (Exception) { failed++; }
+        }
+        await RefreshAsync();
+        var text = $"{added} işletme CRM'e eklendi";
+        if (duplicates > 0) text += $", {duplicates} zaten kayıtlıydı";
+        if (blocked > 0) text += $", {blocked} kaynak izni olmadığı için atlandı";
+        if (failed > 0) text += $", {failed} kaydedilemedi";
+        return text + ".";
+    }
     public async Task ImportAsync(Business business, IBusinessSearchService provider)
     {
         if (!provider.CanExport || provider.ProviderId == "google-places" || business.IsDemo || business.SourceId != provider.ProviderId)

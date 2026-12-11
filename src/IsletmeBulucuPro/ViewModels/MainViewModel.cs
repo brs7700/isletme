@@ -67,6 +67,25 @@ public sealed class MainViewModel(IEnumerable<IBusinessSearchService> providers,
     public ICommand ShowSearchCommand => new RelayCommand(() => { ShowSettings = false; ShowCrm = false; });
     public ICommand ShowSettingsCommand => new RelayCommand(() => { ShowCrm = false; ShowSettings = true; });
     public ICommand ShowCrmCommand => new AsyncCommand(async () => { ShowSettings = false; ShowCrm = true; await Crm.RefreshAsync(); });
+    public IReadOnlyList<Business> SelectedBusinesses { get; set; } = [];
+    public ICommand ImportSelectedCommand => new AsyncCommand(async () =>
+    {
+        if (SelectedBusinesses.Count == 0) { Status = "Önce listeden işletme seçin veya Tümünü seç'e basın."; return; }
+        Status = await Crm.ImportManyAsync(SelectedBusinesses.Select(b => (b, Providers.FirstOrDefault(p => p.ProviderId == b.SourceId))).ToArray());
+    });
+    public ICommand ShowMapCommand => new RelayCommand(() =>
+    {
+        var source = SelectedBusinesses.Count > 0 ? SelectedBusinesses : Results.ToArray();
+        if (ResultsMapBuilder.CountMappable(source) == 0) { Status = "Haritada gösterilecek konum bilgisi olan sonuç yok."; return; }
+        try
+        {
+            var path = Path.Combine(Path.GetTempPath(), "IsletmeBulucuPro-harita.html");
+            File.WriteAllText(path, ResultsMapBuilder.BuildHtml(source), new System.Text.UTF8Encoding(false));
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true });
+            Status = $"{ResultsMapBuilder.CountMappable(source)} işletme haritada açıldı (internet bağlantısı gerekir).";
+        }
+        catch (Exception e) { Status = $"Harita açılamadı: {e.Message}"; }
+    });
     public ICommand ImportBusinessCommand => new AsyncCommand(async () =>
     {
         if (SelectedBusiness is null) { Status = "Önce bir işletme seçin."; return; }

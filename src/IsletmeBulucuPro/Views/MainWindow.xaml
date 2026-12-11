@@ -103,7 +103,7 @@
                     </StackPanel>
                     <StackPanel Margin="0,0,0,12">
                         <StackPanel.Style><Style TargetType="StackPanel"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding SelectedProvider.ProviderId}" Value="google-maps-scraper-import"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></StackPanel.Style>
-                        <TextBlock Text="Google Maps kullanım koşullarını kontrol edin. CAPTCHA ve erişim engelinde arama durur. CRM / Excel aktarımı kapalı." Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,7"/>
+                        <TextBlock Text="Google Maps kullanım koşullarını kontrol edin. CAPTCHA ve erişim engelinde arama durur. Sonuçlar CRM'e aktarılabilir." Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,7"/>
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,7">
                             <TextBlock Text="Arama derinliği" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="0,0,10,0"/>
                             <ComboBox Width="75" ItemsSource="{Binding SelectedProvider.DepthOptions}" SelectedItem="{Binding SelectedProvider.SearchDepth}"/>
@@ -135,7 +135,7 @@
             <Border Grid.Row="2" Background="{StaticResource PanelBrush}" CornerRadius="12" Padding="16">
                 <DockPanel>
                     <TextBlock DockPanel.Dock="Top" Text="Arama sonuçları" FontSize="17" FontWeight="SemiBold" Margin="2,0,0,12"/>
-                    <DataGrid ItemsSource="{Binding Results}" SelectedItem="{Binding SelectedBusiness}" AutoGenerateColumns="False" IsReadOnly="True"
+                    <DataGrid x:Name="ResultsGrid" SelectionMode="Extended" SelectionChanged="OnResultsSelectionChanged" ItemsSource="{Binding Results}" SelectedItem="{Binding SelectedBusiness}" AutoGenerateColumns="False" IsReadOnly="True"
                               Background="#18243A" Foreground="White" RowBackground="#18243A" AlternatingRowBackground="#1F2D43"
                               BorderThickness="0" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#354760"
                               HeadersVisibility="Column" RowHeaderWidth="0" RowHeight="40" CanUserAddRows="False">
@@ -160,7 +160,12 @@
                 <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                 <TextBlock Text="{Binding Status}" ToolTip="{Binding Status}" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
-                <Button Grid.Column="1" Content="CRM'e aktar" Command="{Binding ImportBusinessCommand}" Margin="0,0,8,0"/>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="0,0,8,0">
+                    <Button Content="Tümünü seç" Click="OnSelectAllResults" Margin="0,0,8,0"/>
+                    <Button Content="Seçimi temizle" Click="OnClearResultSelection" Margin="0,0,8,0"/>
+                    <Button Content="Haritada göster" Command="{Binding ShowMapCommand}" Margin="0,0,8,0"/>
+                    <Button Content="Seçilenleri CRM'e aktar" Command="{Binding ImportSelectedCommand}"/>
+                </StackPanel>
                 <Button Grid.Column="2" Content="Sonraki sayfa" Command="{Binding NextPageCommand}" IsEnabled="{Binding HasNextPage}"/>
                 <TextBlock Grid.Row="1" Grid.ColumnSpan="3" Text="Google Places verileri lisans incelemesi tamamlanana kadar kapalıdır. OpenStreetMap © katkıda bulunanlar (ODbL)." Foreground="{StaticResource MutedBrush}" Margin="0,12,0,0"/>
             </Grid>
