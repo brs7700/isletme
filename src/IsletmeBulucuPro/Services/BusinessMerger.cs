@@ -30,7 +30,8 @@ public static class BusinessMerger
             ReviewCount = primary.ReviewCount ?? other.ReviewCount, Latitude = primary.Latitude ?? other.Latitude,
             Longitude = primary.Longitude ?? other.Longitude, SourceId = primary.SourceId,
             SourceName = string.Join(", ", new[] { first.SourceName, second.SourceName }.Distinct()),
-            SourceUrl = Choose(primary.SourceUrl, other.SourceUrl), IsDemo = primary.IsDemo
+            SourceUrl = Choose(primary.SourceUrl, other.SourceUrl), IsDemo = primary.IsDemo,
+            SourceCount = first.SourceId == second.SourceId ? Math.Max(first.SourceCount, second.SourceCount) : first.SourceCount + second.SourceCount
         };
     }
     private static string? Choose(string? first, string? second) => string.IsNullOrWhiteSpace(first) ? second : first;

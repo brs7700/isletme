@@ -21,6 +21,12 @@ public sealed class Business
     public string WebsiteInformation => string.IsNullOrWhiteSpace(Website) ? "Bilgi yok" : "Kayıtlı";
     [System.ComponentModel.DataAnnotations.Schema.NotMapped]
     public int LeadScore => IsletmeBulucuPro.Services.LeadScorer.Score(this);
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public int SourceCount { get; set; } = 1;
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public int Confidence => IsletmeBulucuPro.Services.DataConfidence.Score(this);
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public string ConfidenceText => $"{Confidence} · {IsletmeBulucuPro.Services.DataConfidence.Label(Confidence)}";
     public double? Latitude { get; set; }
     public double? Longitude { get; set; }
     public DateTime AddedUtc { get; set; } = DateTime.UtcNow;

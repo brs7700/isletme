@@ -172,6 +172,8 @@ public sealed class MainViewModel(IEnumerable<IBusinessSearchService> providers,
         get => _selectedPack;
         set { _selectedPack = value; if (value is not null) { Query = value.Keyword; Sector = value.Sector; Status = $"“{value.Name}” paketi uygulandı · il/ilçe seçip Ara'ya basın."; } OnPropertyChanged(); }
     }
+    public ICommand CrmMarkVerifiedCommand => new AsyncCommand(() => Crm.MarkAsync("teyitli"));
+    public ICommand CrmMarkClosedCommand => new AsyncCommand(() => Crm.MarkAsync("kapanmış"));
     public ICommand CrmImportCommand => new AsyncCommand(Crm.ImportFileAsync);
     public ICommand ExportCsvCommand => new AsyncCommand(() => Crm.ExportAsync(false));
     public ICommand ExportXlsxCommand => new AsyncCommand(() => Crm.ExportAsync(true));

@@ -156,6 +156,7 @@
                               HeadersVisibility="Column" RowHeaderWidth="0" RowHeight="40" CanUserAddRows="False">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="Potansiyel" Binding="{Binding LeadScore}" Width="85" SortDirection="Descending"/>
+                            <DataGridTextColumn Header="Veri güveni" Binding="{Binding ConfidenceText}" SortMemberPath="Confidence" Width="105"/>
                             <DataGridTextColumn Header="Kaynak" Binding="{Binding SourceName}" Width="110"/>
                             <DataGridTextColumn Header="Enlem" Binding="{Binding Latitude}" Width="75"/>
                             <DataGridTextColumn Header="Boylam" Binding="{Binding Longitude}" Width="75"/>
@@ -218,7 +219,9 @@
                         <TextBox Width="140" Text="{Binding Crm.BulkTag}" ToolTip="Eklenecek etiket(ler)"/>
                         <Button Content="Etiket ekle" Command="{Binding CrmBulkTagCommand}" Margin="8,0,16,0"/>
                         <Button Content="Siteleri analiz et" Command="{Binding CrmAnalyzeSelectedCommand}" Margin="0,0,8,0"/>
-                        <Button Content="WhatsApp kuyruğu" Command="{Binding CrmQueueCommand}"/>
+                        <Button Content="WhatsApp kuyruğu" Command="{Binding CrmQueueCommand}" Margin="0,0,16,0"/>
+                        <Button Content="Teyitli" Command="{Binding CrmMarkVerifiedCommand}" ToolTip="Seçilenlere teyitli etiketi ekler"/>
+                        <Button Content="Kapanmış" Command="{Binding CrmMarkClosedCommand}" Margin="8,0,0,0" ToolTip="Seçilenlere kapanmış etiketi ekler"/>
                     </StackPanel>
                 </StackPanel>
             </Border>

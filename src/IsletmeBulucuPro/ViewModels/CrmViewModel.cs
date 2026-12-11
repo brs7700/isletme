@@ -281,6 +281,17 @@ public sealed class CrmViewModel(CrmService crm, CustomerExportService exporter,
         }
         catch (Exception e) { Message = e.Message; }
     }
+    public async Task MarkAsync(string tag)
+    {
+        if (SelectedIds.Count == 0) { Message = "Önce listeden bir veya daha fazla müşteri seçin."; return; }
+        try
+        {
+            var count = await crm.BulkUpdateAsync(SelectedIds, null, tag);
+            await RefreshAsync();
+            Message = $"{count} müşteri “{tag}” olarak işaretlendi · " + Message;
+        }
+        catch (Exception e) { Message = $"İşaretlenemedi: {e.Message}"; }
+    }
     public async Task BulkApplyAsync(bool status)
     {
         if (SelectedIds.Count == 0) { Message = "Önce listeden bir veya daha fazla müşteri seçin."; return; }
