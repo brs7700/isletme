@@ -78,6 +78,32 @@ public static class ToolWindows
         window.Show();
     }
 
+    public static void ShowHotLeads(IReadOnlyList<HotLead> leads, Func<Customer, Task<string>> whatsApp, Func<Customer, Task<string>> call)
+    {
+        var window = Make("Bugün ara", 880, 520);
+        var list = new ListBox { Background = Panel, Foreground = Brushes.White, BorderThickness = new Thickness(0) };
+        foreach (var lead in leads) list.Items.Add(lead);
+        var info = Text($"{leads.Count} aday. Önce hatırlatması gelenler, sonra satış potansiyeli yüksek yeni adaylar. Listeden seçip WhatsApp veya Ara'ya basın.", 13, false, Muted);
+        var message = Text("", 13, false, Accent);
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 6) };
+        Button Make(string label, Func<Customer, Task<string>> action)
+        {
+            var b = new Button { Content = label, Padding = new Thickness(14, 7, 14, 7), Margin = new Thickness(0, 0, 8, 0) };
+            b.Click += async (_, _) =>
+            {
+                if (list.SelectedItem is not HotLead lead) { message.Text = "Önce bir aday seçin."; return; }
+                try { message.Text = await action(lead.Customer); } catch (Exception e) { message.Text = e.Message; }
+            };
+            return b;
+        }
+        buttons.Children.Add(Make("WhatsApp", whatsApp)); buttons.Children.Add(Make("Ara", call));
+        var panel = new DockPanel { Margin = new Thickness(20) };
+        DockPanel.SetDock(info, Dock.Top); DockPanel.SetDock(message, Dock.Bottom); DockPanel.SetDock(buttons, Dock.Bottom);
+        panel.Children.Add(info); panel.Children.Add(message); panel.Children.Add(buttons); panel.Children.Add(list);
+        window.Content = panel;
+        window.Show();
+    }
+
     public static void ShowCalendar(IReadOnlyList<Customer> customers)
     {
         var window = Make("Hatırlatma takvimi", 860, 520);

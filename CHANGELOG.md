@@ -2,6 +2,9 @@
 
 ## Yayınlanmamış
 
+- Çok ilçeli tarama: Ek ilçeler kutusu ve Tüm ilçeler düğmesi, sonuçlar tek listede birleşir
+- Bugün ara: hatırlatması gelen ve satış potansiyeli yüksek adaylar, tek tıkla WhatsApp/Ara
+- Veri güveni puanı, Teyitli/Kapanmış işaretleri
 - Elenenleri göster: Google Maps Scraper aramasında elenen sonuçlar ve elenme sebepleri
 - Harita karoları OSM tarafından engelleniyordu; WebView2'de tanımlayıcı başlık eklendi
 - Pano, hatırlatma takvimi, benzer kayıt bulma ve birleştirme

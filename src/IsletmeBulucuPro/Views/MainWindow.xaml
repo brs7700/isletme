@@ -134,6 +134,11 @@
                         <StackPanel Grid.Column="1" Margin="0,0,10,0"><TextBlock Text="İl" Margin="0,0,0,7" Foreground="{StaticResource MutedBrush}"/><ComboBox ItemsSource="{Binding Cities}" SelectedItem="{Binding City}"/></StackPanel>
                         <StackPanel Grid.Column="2"><TextBlock Text="İlçe" Margin="0,0,0,7" Foreground="{StaticResource MutedBrush}"/><ComboBox ItemsSource="{Binding Districts}" SelectedItem="{Binding District}"/></StackPanel>
                     </Grid>
+                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                        <TextBlock Text="Ek ilçeler" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                        <TextBox Width="320" Text="{Binding ExtraDistricts, UpdateSourceTrigger=PropertyChanged}" ToolTip="Virgülle ayırın, örn: Pendik, Kartal. Seçili ilçeyle birlikte sırayla taranır."/>
+                        <Button Content="Tüm ilçeler" Command="{Binding AllDistrictsCommand}" Margin="8,0,0,0"/>
+                    </StackPanel>
                     <Grid Margin="0,14,0,0">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="190"/><ColumnDefinition Width="*"/><ColumnDefinition Width="95"/><ColumnDefinition Width="95"/></Grid.ColumnDefinitions>
                         <StackPanel><TextBlock Text="Sektör" Margin="0,0,0,7" Foreground="{StaticResource MutedBrush}"/><TextBox Text="{Binding Sector, UpdateSourceTrigger=PropertyChanged}"/></StackPanel>
@@ -208,6 +213,7 @@
                         <Button Content="CSV dışa aktar" Command="{Binding ExportCsvCommand}" Margin="8,0"/>
                         <Button Content="Excel dışa aktar" Command="{Binding ExportXlsxCommand}"/>
                         <Button Content="İçe aktar (CSV/Excel)" Command="{Binding CrmImportCommand}" Margin="8,0,0,0"/>
+                        <Button Content="Bugün ara" Command="{Binding CrmHotLeadsCommand}" Margin="8,0,0,0"/>
                         <Button Content="Pano" Command="{Binding CrmDashboardCommand}" Margin="8,0,0,0"/>
                         <Button Content="Takvim" Command="{Binding CrmCalendarCommand}" Margin="8,0,0,0"/>
                         <Button Content="Benzer kayıtlar" Command="{Binding CrmDuplicatesCommand}" Margin="8,0,0,0"/>

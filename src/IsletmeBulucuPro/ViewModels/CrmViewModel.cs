@@ -255,6 +255,32 @@ public sealed class CrmViewModel(CrmService crm, CustomerExportService exporter,
         }
         catch (Exception e) { Message = $"İletişim bilgisi bulunamadı: {e.Message}"; }
     }
+    public async Task ShowHotLeadsAsync()
+    {
+        try
+        {
+            var leads = HotLeadFinder.Find(await crm.ListAsync(new CustomerFilter()));
+            if (leads.Count == 0) { Message = "Bugün aranacak uygun aday yok (telefonu olan yeni müşteri veya hatırlatma bulunamadı)."; return; }
+            IsletmeBulucuPro.Views.ToolWindows.ShowHotLeads(leads,
+                async customer =>
+                {
+                    var url = ContactLinks.WhatsAppUrl(customer.Phone, ContactLinks.Fill(ContactLinks.Templates.First(t => t.Name == SelectedTemplate).Text, customer.Name));
+                    if (url is null) return "Geçerli telefon yok.";
+                    Open(url);
+                    await crm.AddContactAsync(customer.Id, $"WhatsApp mesajı hazırlandı ({SelectedTemplate})");
+                    return $"{customer.Name} için WhatsApp açıldı.";
+                },
+                async customer =>
+                {
+                    var url = ContactLinks.TelUrl(customer.Phone);
+                    if (url is null) return "Geçerli telefon yok.";
+                    Open(url);
+                    await crm.AddContactAsync(customer.Id, "Arama başlatıldı");
+                    return $"{customer.Name} aranıyor.";
+                });
+        }
+        catch (Exception e) { Message = e.Message; }
+    }
     public async Task ShowDashboardAsync()
     {
         try { IsletmeBulucuPro.Views.ToolWindows.ShowDashboard(await crm.DashboardAsync()); }

@@ -88,8 +88,16 @@ public sealed class MainViewModel(IEnumerable<IBusinessSearchService> providers,
     public string Query { get => _query; set { _query = value; OnPropertyChanged(); } }
     public IReadOnlyList<string> Cities => TurkeyRegions.Cities;
     public IReadOnlyList<string> Districts => TurkeyRegions.Districts(City);
-    public string City { get => _city; set { _city = value; District = ""; OnPropertyChanged(); OnPropertyChanged(nameof(Districts)); } }
+    // City change clears extras: they belong to the previous city.
+    public string City { get => _city; set { _city = value; District = ""; ExtraDistricts = ""; OnPropertyChanged(); OnPropertyChanged(nameof(Districts)); } }
     public string District { get => _district; set { _district = value; OnPropertyChanged(); } }
+    private string _extraDistricts = "";
+    public string ExtraDistricts { get => _extraDistricts; set { _extraDistricts = value; OnPropertyChanged(); } }
+    public ICommand AllDistrictsCommand => new RelayCommand(() =>
+    {
+        ExtraDistricts = string.Join(", ", Districts.Where(d => !CrmSchema.TagComparer.Equals(d, District)));
+        Status = $"{Districts.Count} ilçenin tümü seçildi. Google Maps Scraper ile her ilçe ayrı sürer; Durdur ile bırakabilirsiniz.";
+    });
     public string Sector { get => _sector; set { _sector = value; OnPropertyChanged(); } }
     public string ApiKey { get => _apiKey; set { _apiKey = value; OnPropertyChanged(); } }
     public CrmViewModel Crm { get; } = crm;
@@ -162,6 +170,7 @@ public sealed class MainViewModel(IEnumerable<IBusinessSearchService> providers,
     public ICommand CrmRemind14Command => new AsyncCommand(() => Crm.SetReminderAsync(14));
     public ICommand CrmOfferCommand => new AsyncCommand(Crm.OfferAsync);
     public ICommand CrmFindContactsCommand => new AsyncCommand(Crm.FindContactsAsync);
+    public ICommand CrmHotLeadsCommand => new AsyncCommand(Crm.ShowHotLeadsAsync);
     public ICommand CrmDashboardCommand => new AsyncCommand(Crm.ShowDashboardAsync);
     public ICommand CrmCalendarCommand => new AsyncCommand(Crm.ShowCalendarAsync);
     public ICommand CrmDuplicatesCommand => new AsyncCommand(Crm.ShowDuplicatesAsync);
@@ -204,25 +213,36 @@ public sealed class MainViewModel(IEnumerable<IBusinessSearchService> providers,
             try
             {
             _clientRejected.Clear();
-            var page = await SelectedProvider.SearchAsync(new BusinessSearchQuery(City, District, Sector, Query, WithoutWebsite, _nextPageToken), cancellation.Token);
+            var targets = nextPage ? [District] : SearchTargets.Build(City, District, ExtraDistricts);
             var countBefore = Results.Count;
-            foreach (var business in page.Businesses)
+            var rawTotal = 0;
+            var rejectedAll = new List<RejectedResult>();
+            BusinessSearchPage? page = null;
+            for (var i = 0; i < targets.Count; i++)
             {
-                if (WithPhone && string.IsNullOrWhiteSpace(business.Phone)) { _clientRejected.Add(new RejectedResult(business.Name, business.Address, "Telefonu yok (\"Telefonu olan\" filtresi)", business.Phone, business.SourceUrl)); continue; }
-                if (WithWebsite && string.IsNullOrWhiteSpace(business.Website)) { _clientRejected.Add(new RejectedResult(business.Name, business.Address, "Web sitesi yok (\"Web sitesi olan\" filtresi)", business.Phone, business.SourceUrl)); continue; }
-                var existing = Results.FirstOrDefault(item => BusinessMerger.SameBusiness(item, business));
-                if (existing is null) Results.Add(business);
-                else Results[Results.IndexOf(existing)] = BusinessMerger.Merge(existing, business);
+                if (targets.Count > 1) Status = $"Aranıyor: {targets[i]} ({i + 1}/{targets.Count})…";
+                page = await SelectedProvider.SearchAsync(new BusinessSearchQuery(City, targets[i], Sector, Query, WithoutWebsite, i == 0 ? _nextPageToken : null), cancellation.Token);
+                foreach (var business in page.Businesses)
+                {
+                    if (WithPhone && string.IsNullOrWhiteSpace(business.Phone)) { _clientRejected.Add(new RejectedResult(business.Name, business.Address, "Telefonu yok (\"Telefonu olan\" filtresi)", business.Phone, business.SourceUrl)); continue; }
+                    if (WithWebsite && string.IsNullOrWhiteSpace(business.Website)) { _clientRejected.Add(new RejectedResult(business.Name, business.Address, "Web sitesi yok (\"Web sitesi olan\" filtresi)", business.Phone, business.SourceUrl)); continue; }
+                    var existing = Results.FirstOrDefault(item => BusinessMerger.SameBusiness(item, business));
+                    if (existing is null) Results.Add(business);
+                    else Results[Results.IndexOf(existing)] = BusinessMerger.Merge(existing, business);
+                }
+                if (scraper is not null) { rawTotal += scraper.RawResultCount; rejectedAll.AddRange(scraper.Rejected); }
+                OnPropertyChanged(nameof(ResultCount));
             }
-            LastRejected = (scraper?.Rejected ?? []).Concat(_clientRejected).ToArray();
-            _nextPageToken = page.NextPageToken;
+            LastRejected = rejectedAll.Concat(_clientRejected).ToArray();
+            _nextPageToken = targets.Count > 1 ? null : page?.NextPageToken;
             OnPropertyChanged(nameof(ResultCount));
             OnPropertyChanged(nameof(HasNextPage));
+            var where = targets.Count > 1 ? $" · {targets.Count} ilçe" : "";
             Status = scraper is not null
-                ? $"Ham {scraper.RawResultCount} · Elenen {Math.Max(0, scraper.RawResultCount - (Results.Count - countBefore))} · Tabloda {Results.Count}" +
+                ? $"Ham {rawTotal} · Elenen {Math.Max(0, rawTotal - (Results.Count - countBefore))} · Tabloda {Results.Count}{where}" +
                   (Results.Count == 0 ? " · Sonuç bulunamadı" : "")
                 : Results.Count == 0 ? "Sonuç bulunamadı. Bölge veya sektör filtresini değiştirin." :
-                  $"{Results.Count} sonuç · {SelectedProvider.DisplayName}";
+                  $"{Results.Count} sonuç · {SelectedProvider.DisplayName}{where}";
             }
             finally { if (scraperProgress is not null && scraper is not null) scraper.ProgressChanged -= scraperProgress; }
         }
