@@ -109,15 +109,25 @@ public sealed class GoogleMapsScraperImportService : IBusinessSearchService
         if (installOnly) start.Environment["PLAYWRIGHT_INSTALL_ONLY"] = "1";
         using var process = new Process { StartInfo = start };
         var blocked = false;
-        void HandleLine(string? line)
+        var stderr = new Queue<string>();
+        var stdout = new Queue<string>();
+        var outputLock = new object();
+        void HandleLine(string? line, Queue<string> destination)
         {
-            if (line is null) return;
+            if (string.IsNullOrWhiteSpace(line)) return;
+            var clean = new string(line.Where(ch => !char.IsControl(ch) || ch == '\t').ToArray()).Trim();
+            if (clean.Length > 240) clean = clean[..240];
+            lock (outputLock)
+            {
+                destination.Enqueue(clean);
+                if (destination.Count > 6) destination.Dequeue();
+            }
             if (new[] { "captcha", "unusual traffic", "access denied", "verify you are human", "forbidden" }
                 .Any(term => line.Contains(term, StringComparison.OrdinalIgnoreCase)))
             { blocked = true; if (!process.HasExited) process.Kill(entireProcessTree: true); }
         }
-        process.OutputDataReceived += (_, e) => HandleLine(e.Data);
-        process.ErrorDataReceived += (_, e) => HandleLine(e.Data);
+        process.OutputDataReceived += (_, e) => HandleLine(e.Data, stdout);
+        process.ErrorDataReceived += (_, e) => HandleLine(e.Data, stderr);
         if (!process.Start()) throw new InvalidOperationException("Harici motor başlatılamadı.");
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
@@ -142,9 +152,13 @@ public sealed class GoogleMapsScraperImportService : IBusinessSearchService
             await Task.Delay(1000, token);
         }
         await process.WaitForExitAsync(CancellationToken.None);
+        process.WaitForExit(); // Drain asynchronous stdout/stderr event handlers.
         token.ThrowIfCancellationRequested();
-        if (blocked) throw new InvalidOperationException("CAPTCHA veya erişim engeli algılandı; arama durduruldu.");
-        if (process.ExitCode != 0) throw new InvalidOperationException($"Harici motor hata kodu {process.ExitCode} ile durdu.");
+        string detail;
+        lock (outputLock) detail = string.Join(" | ", stderr.Count > 0 ? stderr : stdout);
+        if (detail.Length > 900) detail = detail[^900..];
+        if (blocked) throw new InvalidOperationException($"CAPTCHA veya erişim engeli algılandı; arama durduruldu. {detail}");
+        if (process.ExitCode != 0) throw new InvalidOperationException($"Harici motor hata kodu {process.ExitCode}: {detail}");
     }
 
     private List<Business> ReadCsv(string path, CancellationToken token)

@@ -155,7 +155,7 @@
             <Grid Grid.Row="3" Margin="0,16,0,0">
                 <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                <TextBlock Text="{Binding Status}" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
+                <TextBlock Text="{Binding Status}" ToolTip="{Binding Status}" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
                 <Button Grid.Column="1" Content="CRM'e aktar" Command="{Binding ImportBusinessCommand}" Margin="0,0,8,0"/>
                 <Button Grid.Column="2" Content="Sonraki sayfa" Command="{Binding NextPageCommand}" IsEnabled="{Binding HasNextPage}"/>
                 <TextBlock Grid.Row="1" Grid.ColumnSpan="3" Text="Google Places verileri lisans incelemesi tamamlanana kadar kapalıdır. OpenStreetMap © katkıda bulunanlar (ODbL)." Foreground="{StaticResource MutedBrush}" Margin="0,12,0,0"/>
