@@ -57,6 +57,27 @@ public static class ToolWindows
         window.Show();
     }
 
+    public static void ShowRejected(IReadOnlyList<RejectedResult> rejected)
+    {
+        var window = Make("Elenen sonuçlar", 980, 560);
+        var summary = string.Join("   ·   ", rejected.GroupBy(r => r.Reason).OrderByDescending(g => g.Count()).Select(g => $"{g.Key}: {g.Count()}"));
+        var info = Text($"Toplam {rejected.Count} sonuç elendi.  {summary}", 13, false, Muted);
+        var grid = new DataGrid
+        {
+            ItemsSource = rejected, AutoGenerateColumns = false, IsReadOnly = true, Background = Panel, Foreground = Brushes.White,
+            RowBackground = Panel, GridLinesVisibility = DataGridGridLinesVisibility.Horizontal, HeadersVisibility = DataGridHeadersVisibility.Column, CanUserAddRows = false
+        };
+        grid.Columns.Add(new DataGridTextColumn { Header = "İşletme", Binding = new System.Windows.Data.Binding(nameof(RejectedResult.Name)), Width = new DataGridLength(2, DataGridLengthUnitType.Star) });
+        grid.Columns.Add(new DataGridTextColumn { Header = "Adres", Binding = new System.Windows.Data.Binding(nameof(RejectedResult.Address)), Width = new DataGridLength(3, DataGridLengthUnitType.Star) });
+        grid.Columns.Add(new DataGridTextColumn { Header = "Elenme sebebi", Binding = new System.Windows.Data.Binding(nameof(RejectedResult.Reason)), Width = new DataGridLength(2, DataGridLengthUnitType.Star) });
+        grid.Columns.Add(new DataGridTextColumn { Header = "Telefon", Binding = new System.Windows.Data.Binding(nameof(RejectedResult.Phone)), Width = new DataGridLength(1, DataGridLengthUnitType.Star) });
+        var panel = new DockPanel { Margin = new Thickness(20) };
+        DockPanel.SetDock(info, Dock.Top);
+        panel.Children.Add(info); panel.Children.Add(grid);
+        window.Content = panel;
+        window.Show();
+    }
+
     public static void ShowCalendar(IReadOnlyList<Customer> customers)
     {
         var window = Make("Hatırlatma takvimi", 860, 520);

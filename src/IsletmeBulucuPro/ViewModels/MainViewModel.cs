@@ -107,6 +107,13 @@ public sealed class MainViewModel(IEnumerable<IBusinessSearchService> providers,
     public ICommand ShowSearchCommand => new RelayCommand(() => { ShowSettings = false; ShowCrm = false; });
     public ICommand ShowSettingsCommand => new RelayCommand(() => { ShowCrm = false; ShowSettings = true; });
     public ICommand ShowCrmCommand => new AsyncCommand(async () => { ShowSettings = false; ShowCrm = true; await Crm.RefreshAsync(); });
+    private readonly List<RejectedResult> _clientRejected = [];
+    public IReadOnlyList<RejectedResult> LastRejected { get; private set; } = [];
+    public ICommand ShowRejectedCommand => new RelayCommand(() =>
+    {
+        if (LastRejected.Count == 0) { Status = "Elenen sonuç yok (ya da Google Maps Scraper araması yapılmadı)."; return; }
+        IsletmeBulucuPro.Views.ToolWindows.ShowRejected(LastRejected);
+    });
     public IReadOnlyList<Business> SelectedBusinesses { get; set; } = [];
     public ICommand ImportSelectedCommand => new AsyncCommand(async () =>
     {
@@ -194,16 +201,18 @@ public sealed class MainViewModel(IEnumerable<IBusinessSearchService> providers,
             }
             try
             {
+            _clientRejected.Clear();
             var page = await SelectedProvider.SearchAsync(new BusinessSearchQuery(City, District, Sector, Query, WithoutWebsite, _nextPageToken), cancellation.Token);
             var countBefore = Results.Count;
             foreach (var business in page.Businesses)
             {
-                if (WithPhone && string.IsNullOrWhiteSpace(business.Phone)) continue;
-                if (WithWebsite && string.IsNullOrWhiteSpace(business.Website)) continue;
+                if (WithPhone && string.IsNullOrWhiteSpace(business.Phone)) { _clientRejected.Add(new RejectedResult(business.Name, business.Address, "Telefonu yok (\"Telefonu olan\" filtresi)", business.Phone, business.SourceUrl)); continue; }
+                if (WithWebsite && string.IsNullOrWhiteSpace(business.Website)) { _clientRejected.Add(new RejectedResult(business.Name, business.Address, "Web sitesi yok (\"Web sitesi olan\" filtresi)", business.Phone, business.SourceUrl)); continue; }
                 var existing = Results.FirstOrDefault(item => BusinessMerger.SameBusiness(item, business));
                 if (existing is null) Results.Add(business);
                 else Results[Results.IndexOf(existing)] = BusinessMerger.Merge(existing, business);
             }
+            LastRejected = (scraper?.Rejected ?? []).Concat(_clientRejected).ToArray();
             _nextPageToken = page.NextPageToken;
             OnPropertyChanged(nameof(ResultCount));
             OnPropertyChanged(nameof(HasNextPage));

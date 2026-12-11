@@ -180,6 +180,7 @@
                     <Button Content="Tümünü seç" Click="OnSelectAllResults" Margin="0,0,8,0"/>
                     <Button Content="Seçimi temizle" Click="OnClearResultSelection" Margin="0,0,8,0"/>
                     <Button Content="Haritada göster" Command="{Binding ShowMapCommand}" Margin="0,0,8,0"/>
+                    <Button Content="Elenenleri göster" Command="{Binding ShowRejectedCommand}" Margin="0,0,8,0"/>
                     <Button Content="Seçilenleri CRM'e aktar" Command="{Binding ImportSelectedCommand}"/>
                 </StackPanel>
                 <Button Grid.Column="2" Content="Sonraki sayfa" Command="{Binding NextPageCommand}" IsEnabled="{Binding HasNextPage}"/>

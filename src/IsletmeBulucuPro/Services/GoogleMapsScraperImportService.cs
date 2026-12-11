@@ -12,6 +12,8 @@ using IsletmeBulucuPro.Models;
 
 namespace IsletmeBulucuPro.Services;
 
+public sealed record RejectedResult(string Name, string Address, string Reason, string? Phone, string? SourceUrl);
+
 // Runs the official Windows binary and reads its CSV/JSONL output. No API key is used.
 public sealed class GoogleMapsScraperImportService : IBusinessSearchService
 {
@@ -26,6 +28,7 @@ public sealed class GoogleMapsScraperImportService : IBusinessSearchService
     public int SearchDepth { get => _searchDepth; set => _searchDepth = Math.Clamp(value, 1, 10); }
     public int RawResultCount { get; private set; }
     public int SourceRejectedCount { get; private set; }
+    public IReadOnlyList<RejectedResult> Rejected { get; private set; } = [];
     public event Action<string>? ProgressChanged;
     private const string EngineHash = "6d99f69cb8d38a35cba7addd5b791fd16585d938ffb8f4fe44c1ec79feb3e773";
     public string SuggestedQuery { get; private set; } = "";
@@ -36,6 +39,7 @@ public sealed class GoogleMapsScraperImportService : IBusinessSearchService
     {
         RawResultCount = 0;
         SourceRejectedCount = 0;
+        Rejected = [];
         SuggestedQuery = string.Join(' ', new[] { query.Keyword, query.Sector, query.District, query.City, "Türkiye" }
             .Where(part => !string.IsNullOrWhiteSpace(part)));
         if (query.PageToken is not null) return new BusinessSearchPage([], null);
@@ -61,12 +65,21 @@ public sealed class GoogleMapsScraperImportService : IBusinessSearchService
             throw new InvalidDataException("Yalnızca google-maps-scraper CSV veya JSONL çıktısı desteklenir.");
         var results = extension == ".csv" ? ReadCsv(resultsPath, cancellationToken) : await ReadJsonLinesAsync(resultsPath, cancellationToken);
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var filtered = results.Where(item =>
-            (!query.WithoutWebsite || string.IsNullOrWhiteSpace(item.Website)) &&
-            RegionMatches(item.Address, query) && MatchesSearchTerms(item, query) &&
-            seen.Add(item.PlaceId)).ToArray();
-        SourceRejectedCount = RawResultCount - filtered.Length;
-        return new BusinessSearchPage(filtered, null);
+        var kept = new List<Business>();
+        var rejected = new List<RejectedResult>();
+        foreach (var item in results)
+        {
+            string? reason = null;
+            if (query.WithoutWebsite && !string.IsNullOrWhiteSpace(item.Website)) reason = "Web sitesi var (\"web sitesi bilgisi olmayan\" filtresi)";
+            else if (!RegionMatches(item.Address, query)) reason = "Başka il/ilçe adresi";
+            else if (!MatchesSearchTerms(item, query)) reason = "Anahtar kelime/sektör uymuyor";
+            else if (!seen.Add(item.PlaceId)) reason = "Mükerrer kayıt";
+            if (reason is null) kept.Add(item);
+            else rejected.Add(new RejectedResult(item.Name, item.Address, reason, item.Phone, item.SourceUrl));
+        }
+        Rejected = rejected;
+        SourceRejectedCount = RawResultCount - kept.Count;
+        return new BusinessSearchPage(kept.ToArray(), null);
         }
         finally { if (temporaryDirectory is not null) TryDelete(temporaryDirectory); }
     }

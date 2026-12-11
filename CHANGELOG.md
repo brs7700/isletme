@@ -2,6 +2,8 @@
 
 ## Yayınlanmamış
 
+- Elenenleri göster: Google Maps Scraper aramasında elenen sonuçlar ve elenme sebepleri
+- Harita karoları OSM tarafından engelleniyordu; WebView2'de tanımlayıcı başlık eklendi
 - Pano, hatırlatma takvimi, benzer kayıt bulma ve birleştirme
 - Teklif oluşturucu (yazdırılabilir HTML/PDF), web sitesinden e-posta ve sosyal medya bulma
 - Hızlı hatırlatma (+1/+3/+7/+14 gün), WhatsApp kuyruğu, sektör paketleri
