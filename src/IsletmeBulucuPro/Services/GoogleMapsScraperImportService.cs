@@ -17,8 +17,8 @@ public sealed class GoogleMapsScraperImportService : IBusinessSearchService
 {
     public string ProviderId => "google-maps-scraper-import";
     public string DisplayName => "Google Maps Scraper";
-    public string Attribution => "Harici Google Maps Scraper çıktısı · kullanım izni gerekli";
-    public bool CanExport => false;
+    public string Attribution => "Kaynak: Google Maps (harici tarayıcı çıktısı)";
+    public bool CanExport => true;
     public string ResultsPath { get; set; } = "";
     public string EnginePath { get; set; } = "";
     public IReadOnlyList<int> DepthOptions { get; } = Enumerable.Range(1, 10).ToArray();

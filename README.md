@@ -11,7 +11,7 @@ Windows 10/11 için .NET 10 ve WPF ile geliştirilmiş Türkçe işletme araşt�
 - CRM kaydına bağlı temel web sitesi analizi
 - Windows DPAPI ile Google API anahtarı saklama
 
-Google Places canlı araması lisans doğrulamasına kadar kapalıdır. Demo sonuçları gerçek işletme verisi değildir. CRM'e demo ve Google Places sonuçları aktarılamaz.
+Google Places canlı araması lisans doğrulamasına kadar kapalıdır. Demo sonuçları gerçek işletme verisi değildir. CRM'e demo ve Google Places API sonuçları aktarılamaz; Google Maps Scraper sonuçları aktarılabilir.
 
 ## Geliştirme
 

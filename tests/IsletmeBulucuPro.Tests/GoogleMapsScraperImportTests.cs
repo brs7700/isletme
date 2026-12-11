@@ -54,7 +54,7 @@ public class GoogleMapsScraperImportTests
             Assert.Equal(4.5, item.Rating);
             Assert.Equal("https://maps.google.com/?cid=1", item.SourceUrl);
             Assert.Contains("kuaför Tuzla İstanbul Türkiye", provider.SuggestedQuery);
-            Assert.False(provider.CanExport);
+            Assert.True(provider.CanExport);
             Assert.False(await provider.TestConnectionAsync(CancellationToken.None));
         }
         finally { File.Delete(path); }

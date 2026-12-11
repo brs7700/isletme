@@ -4,7 +4,7 @@ Google Places lisans şartlarının güncel metni bu geliştirme ortamında çev
 
 OpenStreetMap verileri ODbL koşulları ve © OpenStreetMap katkıda bulunanlar atfıyla gösterilir. Büyük ölçekli sorgular için herkese açık Overpass örneğinin kullanım kurallarına uyulmalı veya izinli bir örnek kullanılmalıdır. Google Places canlı sağlayıcısı lisans incelemesi tamamlanana kadar arayüzde seçilemez ve verileri dışa aktarılamaz. Web kaynakları yalnızca açıkça incelenip yapılandırıldığında etkinleştirilir; varsayılan izinli kaynak listesi boştur. Kaynak bazlı `CanExport` ve `Attribution` bilgileri sağlayıcı sözleşmesinde taşınır. Bu sürümde dışa aktarma arayüzü bulunmaz.
 
-CRM'e aktarma yalnızca `CanExport` izni olan gerçek kaynaklar için açıktır. Demo ve Google Places sonuçları kaydedilemez. CSV/XLSX çıktıları yalnızca izinli kayıtları içerir ve OSM atfını taşır. Bağımsız manuel müşteri kayıtları `manual` kaynağıyla tutulur.
+CRM'e aktarma yalnızca `CanExport` izni olan gerçek kaynaklar için açıktır. Demo ve Google Places API sonuçları kaydedilemez; Google Maps Scraper sonuçları kaydedilebilir. CSV/XLSX çıktıları yalnızca izinli kayıtları içerir ve OSM atfını taşır. Bağımsız manuel müşteri kayıtları `manual` kaynağıyla tutulur.
 
 ## v0.3 kaynak incelemesi
 
