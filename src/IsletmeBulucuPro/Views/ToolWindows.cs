@@ -86,7 +86,7 @@ public static class ToolWindows
         var info = Text($"{leads.Count} aday. Önce hatırlatması gelenler, sonra satış potansiyeli yüksek yeni adaylar. Listeden seçip WhatsApp veya Ara'ya basın.", 13, false, Muted);
         var message = Text("", 13, false, Accent);
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 6) };
-        Button Make(string label, Func<Customer, Task<string>> action)
+        Button MakeButton(string label, Func<Customer, Task<string>> action)
         {
             var b = new Button { Content = label, Padding = new Thickness(14, 7, 14, 7), Margin = new Thickness(0, 0, 8, 0) };
             b.Click += async (_, _) =>
@@ -96,7 +96,7 @@ public static class ToolWindows
             };
             return b;
         }
-        buttons.Children.Add(Make("WhatsApp", whatsApp)); buttons.Children.Add(Make("Ara", call));
+        buttons.Children.Add(MakeButton("WhatsApp", whatsApp)); buttons.Children.Add(MakeButton("Ara", call));
         var panel = new DockPanel { Margin = new Thickness(20) };
         DockPanel.SetDock(info, Dock.Top); DockPanel.SetDock(message, Dock.Bottom); DockPanel.SetDock(buttons, Dock.Bottom);
         panel.Children.Add(info); panel.Children.Add(message); panel.Children.Add(buttons); panel.Children.Add(list);
