@@ -19,6 +19,8 @@ public sealed class Business
     public string? SourceUrl { get; set; }
     [System.ComponentModel.DataAnnotations.Schema.NotMapped]
     public string WebsiteInformation => string.IsNullOrWhiteSpace(Website) ? "Bilgi yok" : "Kayıtlı";
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public int LeadScore => IsletmeBulucuPro.Services.LeadScorer.Score(this);
     public double? Latitude { get; set; }
     public double? Longitude { get; set; }
     public DateTime AddedUtc { get; set; } = DateTime.UtcNow;

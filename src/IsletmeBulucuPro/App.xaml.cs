@@ -21,6 +21,7 @@ public partial class App : System.Windows.Application
         {
             services.AddDbContext<AppDbContext>(options => options.UseSqlite($"Data Source={Path.Combine(dataDirectory, "isletme.db")}"));
             services.AddDbContextFactory<CrmDbContext>(options => options.UseSqlite($"Data Source={Path.Combine(dataDirectory, "crm.db")}"));
+            services.AddSingleton(new BackupService(dataDirectory));
             services.AddTransient<CrmService>();
             services.AddTransient<CustomerExportService>();
             services.AddSingleton<PublicUrlGuard>();
@@ -39,9 +40,18 @@ public partial class App : System.Windows.Application
         await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.EnsureCreatedAsync();
         await using (var crm = await scope.ServiceProvider.GetRequiredService<IDbContextFactory<CrmDbContext>>().CreateDbContextAsync())
             await CrmSchema.UpgradeAsync(crm);
+        await _host.Services.GetRequiredService<BackupService>().AutoBackupAsync();
         var window = _host.Services.GetRequiredService<MainWindow>();
         window.DataContext = _host.Services.GetRequiredService<MainViewModel>();
         window.Show();
+        try
+        {
+            var summary = await scope.ServiceProvider.GetRequiredService<CrmService>().SummaryAsync();
+            if (summary.Overdue + summary.DueToday > 0)
+                System.Windows.MessageBox.Show(window, $"{summary.Overdue} geciken, {summary.DueToday} bugünkü hatırlatmanız var.\nMüşteriler ekranından görebilirsiniz.",
+                    "Hatırlatmalar", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception) { }
     }
     private async void OnExit(object sender, ExitEventArgs e)
     {

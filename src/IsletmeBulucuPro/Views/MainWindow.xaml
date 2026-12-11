@@ -148,6 +148,7 @@
                               BorderThickness="0" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#354760"
                               HeadersVisibility="Column" RowHeaderWidth="0" RowHeight="40" CanUserAddRows="False">
                         <DataGrid.Columns>
+                            <DataGridTextColumn Header="Potansiyel" Binding="{Binding LeadScore}" Width="85" SortDirection="Descending"/>
                             <DataGridTextColumn Header="Kaynak" Binding="{Binding SourceName}" Width="110"/>
                             <DataGridTextColumn Header="Enlem" Binding="{Binding Latitude}" Width="75"/>
                             <DataGridTextColumn Header="Boylam" Binding="{Binding Longitude}" Width="75"/>
@@ -204,7 +205,8 @@
                         <ComboBox Width="135" ItemsSource="{Binding Crm.Statuses}" SelectedItem="{Binding Crm.BulkStatus}" ToolTip="Toplu durum"/>
                         <Button Content="Durumu uygula" Command="{Binding CrmBulkStatusCommand}" Margin="8,0,16,0"/>
                         <TextBox Width="140" Text="{Binding Crm.BulkTag}" ToolTip="Eklenecek etiket(ler)"/>
-                        <Button Content="Etiket ekle" Command="{Binding CrmBulkTagCommand}" Margin="8,0,0,0"/>
+                        <Button Content="Etiket ekle" Command="{Binding CrmBulkTagCommand}" Margin="8,0,16,0"/>
+                        <Button Content="Siteleri analiz et" Command="{Binding CrmAnalyzeSelectedCommand}"/>
                     </StackPanel>
                 </StackPanel>
             </Border>
@@ -240,6 +242,10 @@
                         <TextBlock Text="Görüşme geçmişi" FontWeight="SemiBold"/><ListBox ItemsSource="{Binding Crm.History}" Height="80" DisplayMemberPath="Note" Background="#101B2D" Foreground="White" Margin="0,7"/>
                         <TextBox Text="{Binding Crm.ContactNote}" ToolTip="Yeni görüşme notu"/><Button Content="Görüşme ekle" Command="{Binding CrmContactCommand}" Margin="0,8,0,0"/>
                         <Separator Margin="0,14"/>
+                        <TextBlock Text="Hızlı iletişim" FontWeight="SemiBold"/>
+                        <ComboBox ItemsSource="{Binding Crm.TemplateNames}" SelectedItem="{Binding Crm.SelectedTemplate}" Margin="0,7,0,0"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0"><Button Content="WhatsApp" Command="{Binding CrmWhatsAppCommand}"/><Button Content="Ara" Command="{Binding CrmCallCommand}" Margin="8,0,0,0"/></StackPanel>
+                        <Separator Margin="0,14"/>
                         <TextBlock Text="Web sitesi analizi" FontWeight="SemiBold"/><Button Content="Siteyi analiz et" Command="{Binding CrmAnalyzeCommand}" Margin="0,8,0,0"/>
                         <TextBlock Text="{Binding Crm.LastAudit.Summary}" Foreground="{StaticResource MutedBrush}" Margin="0,8,0,0"/>
                     </StackPanel></ScrollViewer>
@@ -252,6 +258,14 @@
             <StackPanel>
                 <TextBlock Text="Ayarlar" FontSize="30" FontWeight="SemiBold"/>
                 <TextBlock Text="API bağlantısı ve güvenlik" Foreground="{StaticResource MutedBrush}" Margin="0,6,0,24"/>
+                <Border Background="{StaticResource PanelBrush}" CornerRadius="12" Padding="22" MaxWidth="700" HorizontalAlignment="Left" Margin="0,0,0,18">
+                    <StackPanel>
+                        <TextBlock Text="Yedekleme" FontSize="17" FontWeight="SemiBold"/>
+                        <TextBlock Text="Müşteri veritabanı ve kayıtlı aramalar tek zip dosyasına yedeklenir. Her gün otomatik yedek de alınır (son 7 gün, Yerel Veri/IsletmeBulucuPro/backups)." Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,8,0,12"/>
+                        <StackPanel Orientation="Horizontal"><Button Content="Yedek al" Command="{Binding BackupCommand}"/><Button Content="Yedekten geri yükle" Command="{Binding RestoreCommand}" Margin="8,0,0,0"/></StackPanel>
+                        <TextBlock Text="{Binding Crm.BackupMessage}" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,10,0,0"/>
+                    </StackPanel>
+                </Border>
                 <Border Background="{StaticResource PanelBrush}" CornerRadius="12" Padding="22" MaxWidth="700" HorizontalAlignment="Left">
                     <StackPanel>
                         <TextBlock Text="Google Places API anahtarı" FontSize="17" FontWeight="SemiBold"/>

@@ -2,6 +2,11 @@
 
 ## Yayınlanmamış
 
+- Arama sonuçlarında Potansiyel puanı (0-100) sütunu
+- Açılışta geciken/bugünkü hatırlatma uyarısı
+- Müşteri kartından WhatsApp (hazır mesaj şablonları) ve arama; işlem görüşme geçmişine yazılır
+- Seçili müşterilerin sitelerini toplu analiz etme
+- Yedek al / geri yükle ve günlük otomatik yedek (son 7)
 - Kayıtlı aramalar: geçerli aramayı adla kaydetme, uygulama ve silme
 - Harita uygulama içinde (WebView2) açılır; çalışma zamanı yoksa tarayıcıya düşer
 - Arama sonuçlarında çoklu seçim, Tümünü seç / Seçimi temizle ve seçilenleri toplu CRM'e aktarma

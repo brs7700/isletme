@@ -8,7 +8,7 @@ using IsletmeBulucuPro.Services;
 
 namespace IsletmeBulucuPro.ViewModels;
 
-public sealed class CrmViewModel(CrmService crm, CustomerExportService exporter, WebsiteAnalyzer analyzer) : INotifyPropertyChanged
+public sealed class CrmViewModel(CrmService crm, CustomerExportService exporter, WebsiteAnalyzer analyzer, BackupService backup) : INotifyPropertyChanged
 {
     private Customer _editor = new();
     private Customer? _selectedCustomer;
@@ -124,6 +124,66 @@ public sealed class CrmViewModel(CrmService crm, CustomerExportService exporter,
         }
         catch (Exception e) { Message = $"Analiz başarısız: {e.Message}"; }
     }
+    public IReadOnlyList<string> TemplateNames { get; } = ContactLinks.Templates.Select(t => t.Name).ToArray();
+    private string _selectedTemplate = ContactLinks.Templates[0].Name;
+    public string SelectedTemplate { get => _selectedTemplate; set { _selectedTemplate = value; Changed(); } }
+    private static void Open(string url) =>
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
+    public async Task WhatsAppAsync()
+    {
+        if (SelectedCustomer is null) { Message = "Önce kayıtlı bir müşteri seçin."; return; }
+        var text = ContactLinks.Fill(ContactLinks.Templates.First(t => t.Name == SelectedTemplate).Text, SelectedCustomer.Name);
+        var url = ContactLinks.WhatsAppUrl(SelectedCustomer.Phone, text);
+        if (url is null) { Message = "Geçerli bir telefon numarası yok."; return; }
+        try { Open(url); await crm.AddContactAsync(SelectedCustomer.Id, $"WhatsApp mesajı hazırlandı ({SelectedTemplate})"); await RefreshHistoryAsync(); Message = "WhatsApp açıldı."; }
+        catch (Exception e) { Message = $"WhatsApp açılamadı: {e.Message}"; }
+    }
+    public async Task CallAsync()
+    {
+        if (SelectedCustomer is null) { Message = "Önce kayıtlı bir müşteri seçin."; return; }
+        var url = ContactLinks.TelUrl(SelectedCustomer.Phone);
+        if (url is null) { Message = "Geçerli bir telefon numarası yok."; return; }
+        try { Open(url); await crm.AddContactAsync(SelectedCustomer.Id, "Arama başlatıldı"); await RefreshHistoryAsync(); }
+        catch (Exception e) { Message = $"Arama başlatılamadı: {e.Message}"; }
+    }
+    private Task RefreshHistoryAsync() => LoadHistoryAsync();
+    public async Task AnalyzeSelectedAsync()
+    {
+        var targets = Customers.Where(c => SelectedIds.Contains(c.Id) && !string.IsNullOrWhiteSpace(c.Website)).ToArray();
+        if (targets.Length == 0) { Message = "Seçili müşterilerin web sitesi yok."; return; }
+        int done = 0, failed = 0, scoreSum = 0;
+        foreach (var customer in targets)
+        {
+            Message = $"Web analizi {done + failed + 1}/{targets.Length}: {customer.Name}";
+            try
+            {
+                var audit = await analyzer.AnalyzeAsync(customer.Id, customer.Website);
+                await crm.AddAuditAsync(audit);
+                scoreSum += audit.Score; done++;
+            }
+            catch (Exception) { failed++; }
+        }
+        Message = $"Analiz bitti: {done} site" + (done > 0 ? $", ortalama puan {scoreSum / done}/100" : "") + (failed > 0 ? $", {failed} başarısız" : "") + ".";
+    }
+    public async Task BackupNowAsync()
+    {
+        var dialog = new SaveFileDialog { Filter = "Yedek dosyası (*.zip)|*.zip", FileName = $"isletme-yedek-{DateTime.Now:yyyyMMdd-HHmm}.zip" };
+        if (dialog.ShowDialog() != true) return;
+        try { await backup.BackupAsync(dialog.FileName); BackupMessage = "Yedek alındı."; }
+        catch (Exception e) { BackupMessage = $"Yedekleme başarısız: {e.Message}"; }
+    }
+    public Task RestoreAsync()
+    {
+        var dialog = new OpenFileDialog { Filter = "Yedek dosyası (*.zip)|*.zip" };
+        if (dialog.ShowDialog() != true) return Task.CompletedTask;
+        if (System.Windows.MessageBox.Show("Mevcut müşteri verisi yedekle değiştirilecek (eski dosya .before-restore olarak saklanır). Devam edilsin mi?", "Geri yükleme",
+                System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Warning) != System.Windows.MessageBoxResult.Yes) return Task.CompletedTask;
+        try { backup.Restore(dialog.FileName); BackupMessage = "Geri yüklendi. Değişikliklerin görünmesi için uygulamayı kapatıp yeniden açın."; }
+        catch (Exception e) { BackupMessage = $"Geri yükleme başarısız: {e.Message}"; }
+        return Task.CompletedTask;
+    }
+    private string _backupMessage = "";
+    public string BackupMessage { get => _backupMessage; private set { _backupMessage = value; Changed(); } }
     public async Task BulkApplyAsync(bool status)
     {
         if (SelectedIds.Count == 0) { Message = "Önce listeden bir veya daha fazla müşteri seçin."; return; }

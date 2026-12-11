@@ -142,6 +142,11 @@ public sealed class MainViewModel(IEnumerable<IBusinessSearchService> providers,
     public ICommand CrmAnalyzeCommand => new AsyncCommand(Crm.AnalyzeAsync);
     public ICommand CrmBulkStatusCommand => new AsyncCommand(() => Crm.BulkApplyAsync(true));
     public ICommand CrmBulkTagCommand => new AsyncCommand(() => Crm.BulkApplyAsync(false));
+    public ICommand CrmWhatsAppCommand => new AsyncCommand(Crm.WhatsAppAsync);
+    public ICommand CrmCallCommand => new AsyncCommand(Crm.CallAsync);
+    public ICommand CrmAnalyzeSelectedCommand => new AsyncCommand(Crm.AnalyzeSelectedAsync);
+    public ICommand BackupCommand => new AsyncCommand(Crm.BackupNowAsync);
+    public ICommand RestoreCommand => new AsyncCommand(Crm.RestoreAsync);
     public ICommand CrmImportCommand => new AsyncCommand(Crm.ImportFileAsync);
     public ICommand ExportCsvCommand => new AsyncCommand(() => Crm.ExportAsync(false));
     public ICommand ExportXlsxCommand => new AsyncCommand(() => Crm.ExportAsync(true));
