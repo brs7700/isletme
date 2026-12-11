@@ -31,7 +31,7 @@ public partial class MapWindow : System.Windows.Window
                 core.WebResourceRequested += (_, args) =>
                 {
                     args.Request.Headers.SetHeader("Referer", "https://github.com/brs7700/isletme");
-                    args.Request.Headers.SetHeader("User-Agent", "IsletmeBulucuPro/0.6.1 (+https://github.com/brs7700/isletme)");
+                    args.Request.Headers.SetHeader("User-Agent", "IsletmeBulucuPro/0.6.2 (+https://github.com/brs7700/isletme)");
                 };
                 view.Source = new Uri(htmlPath);
             };
