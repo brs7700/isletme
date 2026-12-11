@@ -1,6 +1,7 @@
 using System.IO;
 using System.Net;
 using System.Net.Http;
+using System.Text;
 using IsletmeBulucuPro.Models;
 using IsletmeBulucuPro.Services;
 using Xunit;
@@ -47,6 +48,40 @@ public class ProviderTests
         var page = await provider.SearchAsync(new("İSTANBUL", "", "kadın kuaförü", ""), CancellationToken.None);
         Assert.Empty(page.Businesses);
         Assert.Equal(["first.example", "first.example", "second.example"], hosts);
+    }
+
+    [Theory]
+    [InlineData("text/html", "<html>Temporary error</html>")]
+    [InlineData("application/xml", "<error>Temporary error</error>")]
+    public async Task Overpass_retries_when_success_status_contains_non_json(string contentType, string body)
+    {
+        var hosts = new List<string>();
+        var client = new HttpClient(new FakeHandler(request =>
+        {
+            hosts.Add(request.RequestUri!.Host);
+            return hosts.Count < 3
+                ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, contentType) }
+                : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"elements\":[]}", Encoding.UTF8, "application/json") };
+        }));
+        var provider = new OverpassSearchService(client,
+            [new Uri("https://first.example/api/"), new Uri("https://second.example/api/")],
+            retryDelay: TimeSpan.Zero, rateInterval: TimeSpan.Zero);
+        var page = await provider.SearchAsync(new("İSTANBUL", "TUZLA", "kuaför", ""), CancellationToken.None);
+        Assert.Empty(page.Businesses);
+        Assert.Equal(["first.example", "first.example", "second.example"], hosts);
+        Assert.Equal("OpenStreetMap", provider.ToString());
+    }
+
+    [Fact]
+    public async Task Overpass_reports_non_json_after_all_servers_fail()
+    {
+        var client = new HttpClient(new FakeHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        { Content = new StringContent("<html>Unavailable</html>", Encoding.UTF8, "text/html") }));
+        var provider = new OverpassSearchService(client, [new Uri("https://first.example/api/")],
+            retryDelay: TimeSpan.Zero, rateInterval: TimeSpan.Zero);
+        var error = await Assert.ThrowsAsync<HttpRequestException>(() => provider.SearchAsync(
+            new("İSTANBUL", "TUZLA", "kuaför", ""), CancellationToken.None));
+        Assert.Contains("JSON yerine text/html", error.Message);
     }
 
     [Fact]

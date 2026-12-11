@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Net.Http;
-using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using IsletmeBulucuPro.Models;
@@ -25,6 +24,7 @@ public sealed class OverpassSearchService(HttpClient client, IReadOnlyList<Uri>?
     private readonly TimeSpan _rateInterval = rateInterval ?? TimeSpan.FromSeconds(3);
     public string ProviderId => "openstreetmap";
     public string DisplayName => "OpenStreetMap";
+    public override string ToString() => DisplayName;
     public string Attribution => "© OpenStreetMap katkıda bulunanlar · ODbL";
     public bool CanExport => true;
 
@@ -61,8 +61,7 @@ public sealed class OverpassSearchService(HttpClient client, IReadOnlyList<Uri>?
         await Gate.WaitAsync(cancellationToken);
         try
         {
-            using var response = await SendWithFallbackAsync(overpassQuery, cancellationToken);
-            using var payload = await response.Content.ReadFromJsonAsync<JsonDocument>(cancellationToken: cancellationToken);
+            using var payload = await SendWithFallbackAsync(overpassQuery, cancellationToken);
             var list = new List<Business>();
             if (payload?.RootElement.TryGetProperty("elements", out var elements) == true)
             {
@@ -92,7 +91,7 @@ public sealed class OverpassSearchService(HttpClient client, IReadOnlyList<Uri>?
         finally { Gate.Release(); }
     }
 
-    private async Task<HttpResponseMessage> SendWithFallbackAsync(string query, CancellationToken cancellationToken)
+    private async Task<JsonDocument> SendWithFallbackAsync(string query, CancellationToken cancellationToken)
     {
         using var totalTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         totalTimeout.CancelAfter(TimeSpan.FromSeconds(90));
@@ -119,10 +118,25 @@ public sealed class OverpassSearchService(HttpClient client, IReadOnlyList<Uri>?
                 };
                 try
                 {
-                    var response = await client.SendAsync(request, timeout.Token);
-                    if (response.IsSuccessStatusCode) return response;
+                    using var response = await client.SendAsync(request, timeout.Token);
+                    if (response.IsSuccessStatusCode)
+                    {
+                        var body = await response.Content.ReadAsStringAsync(timeout.Token);
+                        var mediaType = response.Content.Headers.ContentType?.MediaType;
+                        if (!body.TrimStart().StartsWith('{') ||
+                            (mediaType is not null && mediaType != "application/json" && mediaType != "text/plain"))
+                        {
+                            lastError = new HttpRequestException($"Overpass {endpoint.Host} JSON yerine {mediaType ?? "bilinmeyen türde"} yanıt döndürdü.");
+                        }
+                        else
+                        {
+                            try { return JsonDocument.Parse(body); }
+                            catch (JsonException)
+                            { lastError = new HttpRequestException($"Overpass {endpoint.Host} geçersiz JSON yanıtı döndürdü."); }
+                        }
+                        continue;
+                    }
                     var status = (int)response.StatusCode;
-                    response.Dispose();
                     if (status is not (403 or 408 or 429 or >= 500))
                         throw new HttpRequestException($"Overpass yanıtı: {status}.");
                     lastError = new HttpRequestException($"Overpass geçici yanıtı: {status}.");
