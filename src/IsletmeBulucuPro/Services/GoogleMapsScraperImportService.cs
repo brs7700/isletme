@@ -1,0 +1,203 @@
+using System.Globalization;
+using System.IO;
+using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Reflection;
+using System.Text.Json;
+using Microsoft.VisualBasic.FileIO;
+using IsletmeBulucuPro.Models;
+
+namespace IsletmeBulucuPro.Services;
+
+// Runs the official Windows binary and reads its CSV/JSONL output. No API key is used.
+public sealed class GoogleMapsScraperImportService : IBusinessSearchService
+{
+    public string ProviderId => "google-maps-scraper-import";
+    public string DisplayName => "Google Maps Scraper";
+    public string Attribution => "Harici Google Maps Scraper çıktısı · kullanım izni gerekli";
+    public bool CanExport => false;
+    public string ResultsPath { get; set; } = "";
+    public string EnginePath { get; set; } = "";
+    public event Action<string>? ProgressChanged;
+    private const string EngineHash = "6d99f69cb8d38a35cba7addd5b791fd16585d938ffb8f4fe44c1ec79feb3e773";
+    public string SuggestedQuery { get; private set; } = "";
+    public override string ToString() => DisplayName;
+    public Task<bool> TestConnectionAsync(CancellationToken cancellationToken) => Task.FromResult(ResolveEnginePath() is not null);
+
+    public async Task<BusinessSearchPage> SearchAsync(BusinessSearchQuery query, CancellationToken cancellationToken)
+    {
+        SuggestedQuery = string.Join(' ', new[] { query.Keyword, query.Sector, query.District, query.City, "Türkiye" }
+            .Where(part => !string.IsNullOrWhiteSpace(part)));
+        if (query.PageToken is not null) return new BusinessSearchPage([], null);
+        string resultsPath;
+        string? temporaryDirectory = null;
+        if (string.IsNullOrWhiteSpace(ResultsPath))
+        {
+            temporaryDirectory = Path.Combine(Path.GetTempPath(), "IsletmeBulucuPro", Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(temporaryDirectory);
+            resultsPath = Path.Combine(temporaryDirectory, "results.csv");
+            try { await RunEngineAsync(SuggestedQuery, temporaryDirectory, resultsPath, cancellationToken); }
+            catch { Directory.Delete(temporaryDirectory, true); throw; }
+        }
+        else
+        {
+            resultsPath = ResultsPath;
+            if (!File.Exists(resultsPath)) throw new FileNotFoundException("Harici sonuç dosyası bulunamadı.", resultsPath);
+        }
+        try
+        {
+        var extension = Path.GetExtension(resultsPath).ToLowerInvariant();
+        if (extension is not (".csv" or ".jsonl"))
+            throw new InvalidDataException("Yalnızca google-maps-scraper CSV veya JSONL çıktısı desteklenir.");
+        var results = extension == ".csv" ? ReadCsv(resultsPath, cancellationToken) : await ReadJsonLinesAsync(resultsPath, cancellationToken);
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var filtered = results.Where(item =>
+            (!query.WithoutWebsite || string.IsNullOrWhiteSpace(item.Website)) &&
+            (string.IsNullOrWhiteSpace(query.City) || item.Address.Contains(query.City, StringComparison.CurrentCultureIgnoreCase)) &&
+            (string.IsNullOrWhiteSpace(query.District) || item.Address.Contains(query.District, StringComparison.CurrentCultureIgnoreCase)) &&
+            (string.IsNullOrWhiteSpace(query.Keyword) || item.Name.Contains(query.Keyword, StringComparison.CurrentCultureIgnoreCase)) &&
+            seen.Add(item.PlaceId)).ToArray();
+        return new BusinessSearchPage(filtered, null);
+        }
+        finally { if (temporaryDirectory is not null) Directory.Delete(temporaryDirectory, true); }
+    }
+
+    private string? ResolveEnginePath()
+    {
+        if (!string.IsNullOrWhiteSpace(EnginePath)) return File.Exists(EnginePath) ? EnginePath : null;
+        var adjacent = Path.Combine(AppContext.BaseDirectory, "google-maps-scraper.exe");
+        if (File.Exists(adjacent)) return adjacent;
+        var resource = Assembly.GetExecutingAssembly().GetManifestResourceNames()
+            .FirstOrDefault(name => name.EndsWith("google-maps-scraper.exe", StringComparison.OrdinalIgnoreCase));
+        if (resource is null) return null;
+        var directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "IsletmeBulucuPro", "engine");
+        Directory.CreateDirectory(directory);
+        var target = Path.Combine(directory, "google-maps-scraper-1.30.1.exe");
+        if (File.Exists(target) && Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(target))).Equals(EngineHash, StringComparison.OrdinalIgnoreCase)) return target;
+        using (var input = Assembly.GetExecutingAssembly().GetManifestResourceStream(resource)!)
+        using (var output = File.Create(target)) input.CopyTo(output);
+        if (!Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(target))).Equals(EngineHash, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Paketlenmiş scraper motorunun SHA-256 doğrulaması başarısız.");
+        return target;
+    }
+
+    private async Task RunEngineAsync(string phrase, string directory, string outputPath, CancellationToken token)
+    {
+        var engine = ResolveEnginePath() ?? throw new FileNotFoundException("Google Maps Scraper Windows motoru bulunamadı. Motorun windows-amd64.exe dosyasını uygulama yanına koyun.");
+        var inputPath = Path.Combine(directory, "queries.txt");
+        await File.WriteAllTextAsync(inputPath, phrase + Environment.NewLine, token);
+        var marker = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "IsletmeBulucuPro", "engine", "browser-installed-1.30.1");
+        if (!File.Exists(marker))
+        {
+            ProgressChanged?.Invoke("Tarayıcı bileşenleri hazırlanıyor…");
+            await StartProcessAsync(engine, [], directory, token, installOnly: true);
+            Directory.CreateDirectory(Path.GetDirectoryName(marker)!);
+            await File.WriteAllTextAsync(marker, "installed", token);
+        }
+        ProgressChanged?.Invoke("Harici motor aranıyor · 0 sonuç");
+        await StartProcessAsync(engine, ["-input", inputPath, "-results", outputPath, "-depth", "1", "-exit-on-inactivity", "3m"], directory, token,
+            progressFile: outputPath);
+        if (!File.Exists(outputPath)) throw new InvalidDataException("Harici motor sonuç dosyası üretmedi.");
+    }
+
+    private async Task StartProcessAsync(string engine, IReadOnlyList<string> arguments, string directory, CancellationToken token,
+        bool installOnly = false, string? progressFile = null)
+    {
+        var start = new ProcessStartInfo(engine) { WorkingDirectory = directory, UseShellExecute = false,
+            CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
+        foreach (var argument in arguments) start.ArgumentList.Add(argument);
+        if (installOnly) start.Environment["PLAYWRIGHT_INSTALL_ONLY"] = "1";
+        using var process = new Process { StartInfo = start };
+        var blocked = false;
+        void HandleLine(string? line)
+        {
+            if (line is null) return;
+            if (new[] { "captcha", "unusual traffic", "access denied", "verify you are human", "forbidden" }
+                .Any(term => line.Contains(term, StringComparison.OrdinalIgnoreCase)))
+            { blocked = true; if (!process.HasExited) process.Kill(entireProcessTree: true); }
+        }
+        process.OutputDataReceived += (_, e) => HandleLine(e.Data);
+        process.ErrorDataReceived += (_, e) => HandleLine(e.Data);
+        if (!process.Start()) throw new InvalidOperationException("Harici motor başlatılamadı.");
+        process.BeginOutputReadLine();
+        process.BeginErrorReadLine();
+        using var registration = token.Register(() => { try { if (!process.HasExited) process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { } });
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(10));
+        while (!process.HasExited)
+        {
+            token.ThrowIfCancellationRequested();
+            if (timeout.IsCancellationRequested) { process.Kill(entireProcessTree: true); throw new TimeoutException("Harici motor zaman aşımına uğradı."); }
+            if (progressFile is not null && File.Exists(progressFile))
+            {
+                try
+                {
+                    using var file = new FileStream(progressFile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                    using var reader = new StreamReader(file);
+                    var lines = 0;
+                    while (await reader.ReadLineAsync(token) is not null) lines++;
+                    ProgressChanged?.Invoke($"Harici motor aranıyor · yaklaşık {Math.Max(0, lines - 1)} sonuç");
+                }
+                catch (IOException) { }
+            }
+            await Task.Delay(1000, token);
+        }
+        await process.WaitForExitAsync(CancellationToken.None);
+        token.ThrowIfCancellationRequested();
+        if (blocked) throw new InvalidOperationException("CAPTCHA veya erişim engeli algılandı; arama durduruldu.");
+        if (process.ExitCode != 0) throw new InvalidOperationException($"Harici motor hata kodu {process.ExitCode} ile durdu.");
+    }
+
+    private List<Business> ReadCsv(string path, CancellationToken token)
+    {
+        using var parser = new TextFieldParser(path);
+        parser.SetDelimiters(",");
+        parser.HasFieldsEnclosedInQuotes = true;
+        var headers = parser.ReadFields() ?? throw new InvalidDataException("CSV başlığı eksik.");
+        var indexes = headers.Select((value, index) => (value, index)).ToDictionary(x => x.value.TrimStart('\uFEFF'), x => x.index);
+        var results = new List<Business>();
+        while (!parser.EndOfData)
+        {
+            token.ThrowIfCancellationRequested();
+            var row = parser.ReadFields();
+            if (row is null) continue;
+            string? Get(string key) => indexes.TryGetValue(key, out var index) && index < row.Length ? row[index] : null;
+            var item = Map(Get);
+            if (item is not null) results.Add(item);
+        }
+        return results;
+    }
+
+    private async Task<List<Business>> ReadJsonLinesAsync(string path, CancellationToken token)
+    {
+        var results = new List<Business>();
+        using var stream = File.OpenRead(path);
+        using var reader = new StreamReader(stream);
+        while (await reader.ReadLineAsync(token) is { } line)
+        {
+            if (string.IsNullOrWhiteSpace(line)) continue;
+            using var json = JsonDocument.Parse(line);
+            string? Get(string key) => json.RootElement.TryGetProperty(key, out var value) ? value.ToString() : null;
+            var item = Map(key => Get(key == "website" ? "web_site" : key));
+            if (item is not null) results.Add(item);
+        }
+        return results;
+    }
+
+    private Business? Map(Func<string, string?> get)
+    {
+        var name = get("title");
+        if (string.IsNullOrWhiteSpace(name)) return null;
+        var address = get("address") ?? "";
+        var link = get("link");
+        var identity = get("place_id") ?? get("cid") ?? link ?? $"{name}|{address}";
+        double? Number(string key) => double.TryParse(get(key), NumberStyles.Float, CultureInfo.InvariantCulture, out var value) ? value : null;
+        return new Business
+        {
+            PlaceId = $"gms:{identity}", Name = name, Address = address, Category = get("category") ?? "",
+            Phone = get("phone"), Website = get("website"), SourceUrl = link,
+            Rating = Number("review_rating"), ReviewCount = int.TryParse(get("review_count"), out var count) ? count : null,
+            Latitude = Number("latitude"), Longitude = Number("longitude") ?? Number("longtitude"),
+            SourceId = ProviderId, SourceName = DisplayName
+        };
+    }
+}

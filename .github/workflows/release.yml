@@ -20,6 +20,14 @@ jobs:
         run: dotnet restore src/IsletmeBulucuPro/IsletmeBulucuPro.csproj
       - name: Test
         run: dotnet test tests/IsletmeBulucuPro.Tests/IsletmeBulucuPro.Tests.csproj -c Release
+      - name: Fetch verified Windows scraper motor
+        shell: pwsh
+        run: |
+          $url = 'https://github.com/gosom/google-maps-scraper/releases/download/v1.30.1/google_maps_scraper-1.30.1-windows-amd64.exe'
+          $target = 'src/IsletmeBulucuPro/Resources/google-maps-scraper.exe'
+          Invoke-WebRequest $url -OutFile $target
+          $actual = (Get-FileHash $target -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actual -ne '6d99f69cb8d38a35cba7addd5b791fd16585d938ffb8f4fe44c1ec79feb3e773') { throw 'Scraper motoru SHA-256 doğrulaması başarısız.' }
       - name: Build and publish portable
         run: dotnet publish src/IsletmeBulucuPro/IsletmeBulucuPro.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o artifacts/portable
       - name: Package installer

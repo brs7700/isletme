@@ -12,6 +12,7 @@
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="Resources/turkiye-il-ilce.json" />
+    <EmbeddedResource Include="Resources/google-maps-scraper.exe" Condition="Exists('Resources/google-maps-scraper.exe')" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="AngleSharp" Version="1.11.1" />

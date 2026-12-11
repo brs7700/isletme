@@ -97,6 +97,16 @@ public sealed class MainViewModel(IEnumerable<IBusinessSearchService> providers,
             if (!nextPage) { if (!_appendAcrossProviders) { Results.Clear(); } _appendAcrossProviders = false; _nextPageToken = null; OnPropertyChanged(nameof(ResultCount)); OnPropertyChanged(nameof(HasNextPage)); }
             if (nextPage && _nextPageToken is null) { Status = "Başka sayfa yok."; return; }
             Status = "Aranıyor…";
+            Action<string>? scraperProgress = null;
+            var scraper = SelectedProvider as GoogleMapsScraperImportService;
+            if (scraper is not null)
+            {
+                scraperProgress = message => System.Windows.Application.Current.Dispatcher.BeginInvoke(new Action(() =>
+                { if (ReferenceEquals(_searchCancellation, cancellation)) Status = message; }));
+                scraper.ProgressChanged += scraperProgress;
+            }
+            try
+            {
             var page = await SelectedProvider.SearchAsync(new BusinessSearchQuery(City, District, Sector, Query, WithoutWebsite, _nextPageToken), cancellation.Token);
             foreach (var business in page.Businesses)
             {
@@ -111,6 +121,8 @@ public sealed class MainViewModel(IEnumerable<IBusinessSearchService> providers,
             OnPropertyChanged(nameof(HasNextPage));
             Status = Results.Count == 0 ? "Sonuç bulunamadı. Bölge veya sektör filtresini değiştirin." :
                 $"{Results.Count} sonuç · {SelectedProvider.DisplayName}";
+            }
+            finally { if (scraperProgress is not null && scraper is not null) scraper.ProgressChanged -= scraperProgress; }
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {

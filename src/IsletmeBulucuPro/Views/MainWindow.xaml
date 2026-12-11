@@ -101,6 +101,14 @@
                         <ComboBox Width="210" ItemsSource="{Binding Providers}" SelectedItem="{Binding SelectedProvider}" DisplayMemberPath="DisplayName"/>
                         <Button Content="Bağlantıyı test et" Command="{Binding TestConnectionCommand}" Margin="10,0,0,0"/>
                     </StackPanel>
+                    <StackPanel Margin="0,0,0,12">
+                        <StackPanel.Style><Style TargetType="StackPanel"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding SelectedProvider.ProviderId}" Value="google-maps-scraper-import"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></StackPanel.Style>
+                        <TextBlock Text="Google Maps kullanım koşullarını kontrol edin. CAPTCHA ve erişim engelinde arama durur. CRM / Excel aktarımı kapalı." Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,7"/>
+                        <TextBlock Text="Motor yolu (paketli sürümde boş bırakın)" Foreground="{StaticResource MutedBrush}"/>
+                        <TextBox Text="{Binding SelectedProvider.EnginePath, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,7"/>
+                        <TextBlock Text="İsteğe bağlı CSV / JSONL dosyası (boşsa Ara motoru çalıştırır)" Foreground="{StaticResource MutedBrush}"/>
+                        <TextBox Text="{Binding SelectedProvider.ResultsPath, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,0"/>
+                    </StackPanel>
                     <Grid>
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="170"/><ColumnDefinition Width="150"/></Grid.ColumnDefinitions>
                         <StackPanel Margin="0,0,10,0"><TextBlock Text="Anahtar kelime" Margin="0,0,0,7" Foreground="{StaticResource MutedBrush}"/><TextBox Text="{Binding Query, UpdateSourceTrigger=PropertyChanged}"/></StackPanel>
