@@ -32,6 +32,46 @@ public sealed class MainViewModel(IEnumerable<IBusinessSearchService> providers,
     private ICommand? _searchCommand;
     private ICommand? _nextPageCommand;
     private readonly ApiKeyVault _vault = new(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "IsletmeBulucuPro", "places.key"));
+    private readonly SavedSearchStore _savedStore = new(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "IsletmeBulucuPro", "saved-searches.json"));
+    private ObservableCollection<SavedSearch>? _savedSearches;
+    private SavedSearch? _selectedSavedSearch;
+    private string _savedSearchName = "";
+    public Func<string, bool>? EmbeddedMapOpener { get; set; }
+    public ObservableCollection<SavedSearch> SavedSearches => _savedSearches ??= new(_savedStore.Load());
+    public SavedSearch? SelectedSavedSearch { get => _selectedSavedSearch; set { _selectedSavedSearch = value; if (value is not null) SavedSearchName = value.Name; OnPropertyChanged(); } }
+    public string SavedSearchName { get => _savedSearchName; set { _savedSearchName = value; OnPropertyChanged(); } }
+    private void ReloadSaved(IReadOnlyList<SavedSearch> list)
+    {
+        SavedSearches.Clear();
+        foreach (var item in list) SavedSearches.Add(item);
+    }
+    public ICommand SaveSearchCommand => new RelayCommand(() =>
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(SavedSearchName)) { Status = "Kayıtlı arama için bir ad yazın."; return; }
+            var name = SavedSearchName.Trim();
+            ReloadSaved(_savedStore.Save(new SavedSearch(name, SelectedProvider.ProviderId, Query, City, District, Sector, WithPhone, WithWebsite, WithoutWebsite)));
+            SelectedSavedSearch = SavedSearches.FirstOrDefault(x => x.Name == name);
+            Status = $"“{name}” araması kaydedildi.";
+        }
+        catch (Exception e) { Status = $"Arama kaydedilemedi: {e.Message}"; }
+    });
+    public ICommand ApplySearchCommand => new RelayCommand(() =>
+    {
+        if (SelectedSavedSearch is not { } s) { Status = "Önce kayıtlı bir arama seçin."; return; }
+        var provider = Providers.FirstOrDefault(p => p.ProviderId == s.ProviderId);
+        if (provider is not null && !ReferenceEquals(provider, SelectedProvider)) SelectedProvider = provider;
+        Query = s.Keyword; City = s.City; District = s.District; Sector = s.Sector;
+        WithPhone = s.WithPhone; WithWebsite = s.WithWebsite; WithoutWebsite = s.WithoutWebsite;
+        Status = $"“{s.Name}” uygulandı · Ara'ya basın.";
+    });
+    public ICommand DeleteSearchCommand => new RelayCommand(() =>
+    {
+        if (SelectedSavedSearch is not { } s) { Status = "Silinecek kayıtlı aramayı seçin."; return; }
+        try { ReloadSaved(_savedStore.Delete(s.Name)); SelectedSavedSearch = null; SavedSearchName = ""; Status = $"“{s.Name}” silindi."; }
+        catch (Exception e) { Status = $"Arama silinemedi: {e.Message}"; }
+    });
     public ObservableCollection<Business> Results { get; } = [];
     public IReadOnlyList<IBusinessSearchService> Providers => _providers;
     public IBusinessSearchService SelectedProvider
@@ -81,8 +121,10 @@ public sealed class MainViewModel(IEnumerable<IBusinessSearchService> providers,
         {
             var path = Path.Combine(Path.GetTempPath(), "IsletmeBulucuPro-harita.html");
             File.WriteAllText(path, ResultsMapBuilder.BuildHtml(source), new System.Text.UTF8Encoding(false));
+            var count = ResultsMapBuilder.CountMappable(source);
+            if (EmbeddedMapOpener?.Invoke(path) == true) { Status = $"{count} işletme uygulama içi haritada (internet bağlantısı gerekir)."; return; }
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true });
-            Status = $"{ResultsMapBuilder.CountMappable(source)} işletme haritada açıldı (internet bağlantısı gerekir).";
+            Status = $"{count} işletme tarayıcıda açıldı (uygulama içi harita kullanılamadı; internet bağlantısı gerekir).";
         }
         catch (Exception e) { Status = $"Harita açılamadı: {e.Message}"; }
     });

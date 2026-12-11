@@ -4,6 +4,11 @@ public partial class MainWindow : System.Windows.Window
     public MainWindow()
     {
         InitializeComponent();
+        DataContextChanged += (_, args) =>
+        {
+            if (args.NewValue is IsletmeBulucuPro.ViewModels.MainViewModel vm)
+                vm.EmbeddedMapOpener = path => MapWindow.TryShow(this, path);
+        };
         AddHandler(System.Windows.Documents.Hyperlink.RequestNavigateEvent,
             new System.Windows.Navigation.RequestNavigateEventHandler(OnSourceLink));
     }

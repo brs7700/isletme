@@ -2,6 +2,8 @@
 
 ## Yayınlanmamış
 
+- Kayıtlı aramalar: geçerli aramayı adla kaydetme, uygulama ve silme
+- Harita uygulama içinde (WebView2) açılır; çalışma zamanı yoksa tarayıcıya düşer
 - Arama sonuçlarında çoklu seçim, Tümünü seç / Seçimi temizle ve seçilenleri toplu CRM'e aktarma
 - Sonuçları OpenStreetMap haritasında gösterme (tarayıcıda açılır, internet gerekir)
 - Seçili müşterilere toplu durum ve etiket uygulama

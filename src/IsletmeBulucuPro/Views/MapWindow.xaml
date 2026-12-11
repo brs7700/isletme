@@ -1,0 +1,6 @@
+<Window x:Class="IsletmeBulucuPro.Views.MapWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="İşletme Haritası" Width="1100" Height="720" WindowStartupLocation="CenterOwner" Background="#101B2D">
+    <Grid x:Name="Host"/>
+</Window>
